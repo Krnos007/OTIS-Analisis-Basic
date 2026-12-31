@@ -64,11 +64,9 @@ public sealed class OtisRibbon : ExcelRibbon
                 return;
             }
 
-            var extension = Path.GetExtension(workbookPath);
-            if (!extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) &&
-                !extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase))
+            if (!IsSupportedWorkbookPath(workbookPath))
             {
-                MessageBox.Show("El libro activo debe estar guardado como XLSX o XLSM.",
+                MessageBox.Show("El libro activo debe estar guardado como XLSX, XLSM o CSV.",
                     "OTIS Análisis Basic", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -84,6 +82,14 @@ public sealed class OtisRibbon : ExcelRibbon
     }
 
     public void OnOpenDesktop(IRibbonControl control) => LaunchDesktop(null, null);
+
+    public static bool IsSupportedWorkbookPath(string? path)
+    {
+        var extension = Path.GetExtension(path ?? string.Empty);
+        return extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".csv", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static void LaunchDesktop(string? workbookPath, string? sheetName)
     {
