@@ -173,7 +173,7 @@ begin
   end;
 
   ValueName := FindFreeOpenValue(Key, XllPath);
-  if not RegWriteStringValue(HKCU, Key, ValueName, '"' + XllPath + '"') then
+  if not RegWriteStringValue(HKCU, Key, ValueName, '/R "' + XllPath + '"') then
     MsgBox('OTIS se instaló, pero Windows no permitió registrar el complemento automáticamente. Puedes activarlo desde Excel > Archivo > Opciones > Complementos > Ir > Examinar.', mbError, MB_OK)
   else
   begin
@@ -196,6 +196,33 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('exceladdin') then
     RegisterExcelAddIn;
+end;
+
+procedure CompactOpenValues(const Key: string);
+var
+  Pass: Integer;
+  J: Integer;
+  CurrentName: string;
+  NextName: string;
+  CurrentValue: string;
+  NextValue: string;
+begin
+  for Pass := 0 to 99 do
+  begin
+    for J := 0 to 98 do
+    begin
+      if J = 0 then CurrentName := 'OPEN' else CurrentName := 'OPEN' + IntToStr(J);
+      NextName := 'OPEN' + IntToStr(J + 1);
+      if not RegQueryStringValue(HKCU, Key, CurrentName, CurrentValue) then
+      begin
+        if RegQueryStringValue(HKCU, Key, NextName, NextValue) then
+        begin
+          RegWriteStringValue(HKCU, Key, CurrentName, NextValue);
+          RegDeleteValue(HKCU, Key, NextName);
+        end;
+      end;
+    end;
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -226,6 +253,7 @@ begin
           if Pos(XllMarker, Lowercase(Existing)) > 0 then
             RegDeleteValue(HKCU, Key, ValueName);
       end;
+      CompactOpenValues(Key);
     end;
   end;
 end;
