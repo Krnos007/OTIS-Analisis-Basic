@@ -120,6 +120,23 @@ try
         }
     }
 
+    var roundTripSummary = FileReader.Read(multiSheetPath, "Resumen");
+    Check(roundTripSummary.Count == 1, "XLSX multihoja: releer registro del resumen");
+    Check(roundTripSummary[0].SourceSheet == "Resumen", "XLSX multihoja: conservar hoja Resumen");
+    Check(roundTripSummary[0].Values.GetValueOrDefault("Valor") == "summary_cdr", "XLSX multihoja: conservar valor del resumen");
+
+    var roundTripResults = FileReader.Read(multiSheetPath, "Resultados");
+    Check(roundTripResults.Count == 1, "XLSX multihoja: releer resultados");
+    Check(roundTripResults[0].Values.GetValueOrDefault("source_file") == Path.GetFullPath(csv), "XLSX multihoja: conservar ruta de origen");
+    Check(roundTripResults[0].Values.GetValueOrDefault("source_row") == "2", "XLSX multihoja: conservar fila de origen");
+    Check(roundTripResults[0].SourceSheet == "Resultados", "XLSX multihoja: conservar hoja de resultados");
+
+    var roundTripProvenance = FileReader.Read(multiSheetPath, "Procedencia");
+    Check(roundTripProvenance.Count == 1, "XLSX multihoja: releer procedencia");
+    Check(roundTripProvenance[0].Values.GetValueOrDefault("Archivo") == Path.GetFullPath(csv), "XLSX multihoja: conservar archivo en procedencia");
+    Check(roundTripProvenance[0].Values.GetValueOrDefault("Fila") == "2", "XLSX multihoja: conservar fila en procedencia");
+    Check(roundTripProvenance[0].SourceSheet == "Procedencia", "XLSX multihoja: conservar hoja Procedencia");
+
     var xlsx = Path.Combine(root, "sample.xlsx");
     CreateMinimalXlsx(xlsx);
     var excelRecords = FileReader.Read(xlsx, "Datos");
