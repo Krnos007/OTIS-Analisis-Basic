@@ -99,7 +99,7 @@ def _csv_rows(path, source_file=None, source_sheet=None):
     if not lines:
         return
     delimiter = _detect_delimiter(lines[0])
-    reader = csv.reader(io.StringIO(text, newline=''), delimiter=delimiter, strict=True)
+    reader = csv.reader(io.StringIO(text, newline=None), delimiter=delimiter, strict=True)
     try:
         headers = [str(x) for x in next(reader)]
     except StopIteration:
