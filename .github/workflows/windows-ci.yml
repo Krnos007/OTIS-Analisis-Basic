@@ -128,6 +128,27 @@ jobs:
             throw "Falta uno de los complementos Excel-DNA requeridos (x64/x86)."
           }
 
+      - name: Descargar .NET 10 Desktop Runtime para instalación offline
+        shell: pwsh
+        run: |
+          $metadata = Invoke-RestMethod "https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json"
+          $release = $metadata.releases | Where-Object { $_.'release-version' -eq $metadata.'latest-release' } | Select-Object -First 1
+          if ($null -eq $release) { throw "No se encontró la última versión estable de .NET 10." }
+          $runtimeFiles = $release.windowsdesktop.files
+          $x64 = $runtimeFiles | Where-Object { $_.rid -eq "win-x64" -and $_.url -like "*.exe" } | Select-Object -First 1
+          $x86 = $runtimeFiles | Where-Object { $_.rid -eq "win-x86" -and $_.url -like "*.exe" } | Select-Object -First 1
+          if ($null -eq $x64 -or $null -eq $x86) { throw "No se encontraron los instaladores Desktop Runtime x64/x86 en los metadatos oficiales." }
+          $target = "artifacts/OTIS-Complete/Prerequisites"
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          Invoke-WebRequest -Uri $x64.url -OutFile "$target/windowsdesktop-runtime-x64.exe"
+          Invoke-WebRequest -Uri $x86.url -OutFile "$target/windowsdesktop-runtime-x86.exe"
+          foreach ($item in @(@{path="$target/windowsdesktop-runtime-x64.exe"; expected=$x64.hash}, @{path="$target/windowsdesktop-runtime-x86.exe"; expected=$x86.hash})) {
+            $actual = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $item.path -Algorithm SHA512).Hash))
+            if ($actual -ne $item.expected) { throw "Falló la verificación SHA-512 del runtime: $($item.path)" }
+            $signature = Get-AuthenticodeSignature $item.path
+            if ($signature.Status -ne "Valid") { throw "La firma Authenticode del runtime no es válida: $($item.path)" }
+          }
+
       - name: Instalar compilador Inno Setup
         shell: pwsh
         run: |
