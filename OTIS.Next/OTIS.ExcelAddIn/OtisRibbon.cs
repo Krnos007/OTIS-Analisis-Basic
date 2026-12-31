@@ -59,7 +59,7 @@ public sealed class OtisRibbon : ExcelRibbon
             var workbookDirectory = Convert.ToString(workbook.Path);
             if (string.IsNullOrWhiteSpace(workbookDirectory) || string.IsNullOrWhiteSpace(workbookPath))
             {
-                MessageBox.Show("Guarda primero el libro en formato XLSX o XLSM. OTIS necesita una ruta local para procesarlo.",
+                MessageBox.Show("Guarda primero el libro como XLSX, XLSM o CSV. OTIS necesita una ruta local para procesarlo.",
                     "OTIS Análisis Basic", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
