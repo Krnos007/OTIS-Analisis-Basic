@@ -637,39 +637,12 @@ public sealed class MainForm : Form
         }
     }
 
-    private static List<(string File, string Sheet, string Row)> ExtractProvenance(DataGridViewRow row)
+    private static List<ProvenanceExtractor.SourceReference> ExtractProvenance(DataGridViewRow row)
     {
-        var sources = new List<(string File, string Sheet, string Row)>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        void Add(string? file, string? sheet, string? sourceRow)
-        {
-            if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(sourceRow)) return;
-            var key = file + "\\u001f" + sheet + "\\u001f" + sourceRow;
-            if (seen.Add(key)) sources.Add((file, sheet ?? "", sourceRow));
-        }
-
-        Add(FindCell(row, "source_file"), FindCell(row, "source_sheet"), FindCell(row, "source_row"));
-        foreach (DataGridViewCell cell in row.Cells)
-        {
-            if (cell.OwningColumn?.Name.EndsWith("sources", StringComparison.OrdinalIgnoreCase) != true) continue;
-            var raw = Convert.ToString(cell.Value);
-            if (string.IsNullOrWhiteSpace(raw)) continue;
-            try
-            {
-                using var document = JsonDocument.Parse(raw);
-                if (document.RootElement.ValueKind != JsonValueKind.Array) continue;
-                foreach (var item in document.RootElement.EnumerateArray())
-                {
-                    if (item.ValueKind != JsonValueKind.Object) continue;
-                    Add(item.TryGetProperty("source_file", out var file) ? file.ToString() : null,
-                        item.TryGetProperty("source_sheet", out var sheet) ? sheet.ToString() : null,
-                        item.TryGetProperty("source_row", out var sourceRow) ? sourceRow.ToString() : null);
-                }
-            }
-            catch (JsonException) { }
-        }
-        return sources;
+        var cells = row.Cells.Cast<DataGridViewCell>().Select(cell =>
+            new KeyValuePair<string, string?>(cell.OwningColumn?.Name ?? "",
+                Convert.ToString(cell.Value, System.Globalization.CultureInfo.InvariantCulture)));
+        return ProvenanceExtractor.Extract(cells);
     }
 
     private void SaveResult()
