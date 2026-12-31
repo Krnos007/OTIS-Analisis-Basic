@@ -1,0 +1,96 @@
+name: Compilar y probar OTIS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias Python si existe requirements
+        shell: pwsh
+        run: |
+          if (Test-Path "requirements.txt") {
+            python -m pip install --upgrade pip
+            python -m pip install -r requirements.txt
+          }
+          python -m pip install pytest
+
+      - name: Ejecutar pruebas Python
+        shell: pwsh
+        run: |
+          $tests = Get-ChildItem -Path . -Recurse -Directory -Filter tests |
+            Where-Object { $_.FullName -notmatch '\\.git|\\bin|\\obj' }
+          if ($tests.Count -eq 0) {
+            Write-Host "No se encontró carpeta tests; se omite pytest."
+          } else {
+            python -m pytest -q
+          }
+
+      - name: Preparar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restaurar y compilar solución
+        shell: pwsh
+        run: |
+          $solutions = Get-ChildItem -Path . -Recurse -Filter *.sln |
+            Where-Object { $_.FullName -notmatch '\\.git|\\bin|\\obj' }
+          if ($solutions.Count -gt 0) {
+            foreach ($solution in $solutions) {
+              dotnet restore $solution.FullName
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              dotnet build $solution.FullName -c Release --no-restore
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          } else {
+            $projects = Get-ChildItem -Path . -Recurse -Filter *.csproj |
+              Where-Object { $_.FullName -notmatch '\\.git|\\bin|\\obj' }
+            if ($projects.Count -eq 0) {
+              throw "No se encontró ninguna solución .sln ni proyecto .csproj."
+            }
+            foreach ($project in $projects) {
+              dotnet restore $project.FullName
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              dotnet build $project.FullName -c Release --no-restore
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+
+      - name: Publicar aplicación Desktop autónoma
+        shell: pwsh
+        run: |
+          $desktop = Get-ChildItem -Path . -Recurse -Filter OTIS.Desktop.csproj |
+            Where-Object { $_.FullName -notmatch '\\.git|\\bin|\\obj' } |
+            Select-Object -First 1
+          if ($null -eq $desktop) {
+            Write-Host "No se encontró OTIS.Desktop.csproj; se omite publicación."
+            exit 0
+          }
+          dotnet publish $desktop.FullName -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/OTIS-Desktop-win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Guardar ejecutable y artefactos
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OTIS-Windows-x64
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
