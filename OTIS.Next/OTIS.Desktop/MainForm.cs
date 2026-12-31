@@ -246,8 +246,11 @@ public sealed class MainForm : Form
             }
             if (key is "window_minutes" or "max_levels" or "max_routes" or "max_edge_visits" or "limit")
             {
-                if (!int.TryParse(text, out var number) || number < 1)
-                    throw new FormatException($"«{key}» debe ser un número entero positivo.");
+                var minimum = key == "window_minutes" ? 0 : 1;
+                if (!int.TryParse(text, out var number) || number < minimum)
+                    throw new FormatException(key == "window_minutes"
+                        ? "«window_minutes» debe ser un entero entre 0 y 1440."
+                        : $"«{key}» debe ser un número entero positivo.");
                 if (key == "limit" && number > 10000)
                     throw new ArgumentException("El límite de resultados no puede superar 10000.");
                 values[key] = number;
@@ -288,6 +291,7 @@ public sealed class MainForm : Form
                 options = doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal);
             }
             else options = BuildOptionsFromForm();
+            OperationOptionsValidator.Validate((string?)_operation.SelectedValue ?? "read_records", options);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException)
         {

@@ -4,8 +4,9 @@ public static class Operations
 {
     public static object Execute(string operation, string path, string? sheet, Dictionary<string, System.Text.Json.JsonElement>? options)
     {
-        var records = FileReader.Read(path, sheet);
         options ??= new();
+        OperationOptionsValidator.Validate(operation, options);
+        var records = FileReader.Read(path, sheet);
         return operation switch
         {
             "read_records" => new { row_count = records.Count, records },
