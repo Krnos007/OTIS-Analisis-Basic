@@ -6,13 +6,13 @@ Repositorio de desarrollo: https://github.com/Krnos007/OTIS-Analisis-Basic
 
 ## Estado de la versión
 
-Última validación continua confirmada: **CI99**, commit `99023ab`, terminada correctamente el 31 de diciembre de 2026. Pasaron las pruebas Python, la restauración y compilación .NET, las pruebas de humo C# y la publicación del Desktop portátil.
+Última validación de distribución confirmada: **CI100**, commit `f341400`, ejecución manual completada correctamente el 31 de diciembre de 2026. Pasaron las pruebas Python, la restauración y compilación .NET, las pruebas de humo C#, la publicación del Desktop, el empaquetado de XLL x86/x64, la descarga y verificación de runtimes oficiales, la generación del instalador y la prueba automatizada de instalación/desinstalación con salida de red bloqueada.
 
-La ejecución CI99 publicó el artefacto `OTIS-Desktop-portable-win-x64`: un `OTIS.Desktop.exe` x64 autocontenido de aproximadamente 51,7 MB. Se descargó y verificó su cabecera como ejecutable PE32+ x86-64. El artefacto de GitHub se conserva durante 14 días; cada ejecución normal de CI genera uno nuevo.
+CI100 publicó el artefacto `OTIS-Installer-Windows-x64` (instalador `Instalar_OTIS.exe`) y el artefacto Desktop portátil. Los artefactos de GitHub se conservan durante 14 días; descarga y conserva una copia si necesitas mantener esta compilación.
 
-El instalador completo sigue generándose únicamente mediante lanzamiento manual del workflow o una etiqueta de versión. El flujo contiene pasos para publicar Desktop autónomo, empaquetar XLL x86/x64, incluir los runtimes oficiales y probar instalación/desinstalación. La prueba de instalación con conexiones salientes bloqueadas está incorporada, pero todavía no se ha ejecutado en una compilación de distribución.
+La prueba offline se ejecutó en un runner Windows limpio: bloqueó las conexiones salientes, instaló OTIS con la tarea del complemento activada, comprobó los archivos instalados, el runtime Desktop .NET 10 x64 y el registro del complemento en Excel, y desinstaló OTIS verificando la limpieza de sus entradas de registro. **Alcance de la prueba:** no equivale a ejecutar Excel real ni valida la carga efectiva del XLL; tampoco ejercita la rama de instalación del runtime x86.
 
-No se declara todavía una versión final. La carga real del complemento en Excel x86/x64, la validación de libros de referencia y la prueba de instalación sin Internet siguen siendo criterios de aceptación pendientes.
+CI100 valida el empaquetado y el ciclo de instalación/desinstalación automatizado, pero no certifica todavía una versión final. La carga real del complemento en Excel x86/x64, la validación de libros de referencia y las pruebas de uso en equipos Windows distintos siguen siendo criterios de aceptación pendientes.
 
 ## Componentes
 
@@ -112,7 +112,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Cada cambio en `main` dispara GitHub Actions. El flujo automatizado prueba Python, compila .NET y ejecuta pruebas de humo C#. También publica un Desktop portátil x64 como artefacto temporal. El empaquetado del complemento, los runtimes y el instalador completo se reservan para lanzamientos manuales o etiquetas de versión.
+Cada cambio en `main` dispara GitHub Actions. El flujo automatizado prueba Python, compila .NET y ejecuta pruebas de humo C#. También publica un Desktop portátil x64 como artefacto temporal. El empaquetado del complemento, los runtimes y el instalador completo se ejecutan en lanzamientos manuales (`workflow_dispatch`) o etiquetas de versión.
 
 Compilaciones: https://github.com/Krnos007/OTIS-Analisis-Basic/actions
 
@@ -121,8 +121,9 @@ Compilaciones: https://github.com/Krnos007/OTIS-Analisis-Basic/actions
 1. Validar todas las operaciones con archivos CSV/XLSX/XLSM reales y variados, incluidos archivos grandes y fechas/codificaciones no habituales.
 2. Comprobar exhaustivamente la trazabilidad de archivo, hoja y fila en cada operación y en cada tipo de resultado.
 3. Abrir los libros exportados en Excel real y validar estructura, filtros, formatos y legibilidad.
-4. Probar el complemento instalado y cargado en Excel de escritorio x86 y x64.
-5. Completar pruebas de rendimiento, usabilidad, errores recuperables y compatibilidad Windows 10/11.
-6. Ampliar la integración del complemento para ejecutar más operaciones desde Excel sin modificar el libro original.
+4. Probar el complemento instalado y cargado en Excel de escritorio x86 y x64; la prueba automatizada actual solo comprueba empaquetado y registro, no la carga dentro de Excel.
+5. Probar en equipo real la instalación del runtime para Excel x86 y x64, así como actualización y desinstalación.
+6. Completar pruebas de rendimiento, usabilidad, errores recuperables y compatibilidad Windows 10/11.
+7. Ampliar la integración del complemento para ejecutar más operaciones desde Excel sin modificar el libro original.
 
 No considerar la versión como sustituto definitivo de la herramienta histórica hasta completar estas pruebas de aceptación.
