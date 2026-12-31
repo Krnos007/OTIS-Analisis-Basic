@@ -35,7 +35,7 @@ public static class ContactAnalysis
                 var a = string.CompareOrdinal(origin, destination) <= 0 ? origin : destination;
                 var b = a == origin ? destination : origin;
                 var key = a + "\u001f" + b;
-                var item = direct.GetValueOrDefault(key, (0, 0, new List<object>()));
+                var item = direct.GetValueOrDefault(key, (AtoB: 0, BtoA: 0, Sources: new List<object>()));
                 if (origin == a) item.AtoB++; else item.BtoA++;
                 item.Sources.Add(source); direct[key] = item;
             }
