@@ -195,6 +195,31 @@ try
     Check(roundTripProvenance[0].Values.GetValueOrDefault("Fila") == "2", "XLSX multihoja: conservar fila en procedencia");
     Check(roundTripProvenance[0].SourceSheet == "Procedencia", "XLSX multihoja: conservar hoja Procedencia");
 
+    var sanitizedNamesPath = Path.Combine(root, "OTIS_nombres_hojas.xlsx");
+    XlsxExporter.ExportWorkbook(sanitizedNamesPath,
+    [
+        new XlsxExporter.WorksheetData("", new[] { "Valor" }, Array.Empty<IReadOnlyList<string>>()),
+        new XlsxExporter.WorksheetData("A/B", new[] { "Valor" }, Array.Empty<IReadOnlyList<string>>()),
+        new XlsxExporter.WorksheetData("A?B", new[] { "Valor" }, Array.Empty<IReadOnlyList<string>>()),
+        new XlsxExporter.WorksheetData("123456789012345678901234567890123456", new[] { "Valor" }, Array.Empty<IReadOnlyList<string>>()),
+        new XlsxExporter.WorksheetData("A/B", new[] { "Valor" }, Array.Empty<IReadOnlyList<string>>())
+    ]);
+    using (var namesArchive = ZipFile.OpenRead(sanitizedNamesPath))
+    {
+        var entry = namesArchive.GetEntry("xl/workbook.xml")
+            ?? throw new InvalidDataException("No se encontró el manifiesto de nombres de hojas.");
+        using var stream = entry.Open();
+        var workbook = XDocument.Load(stream);
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var names = workbook.Descendants(ns + "sheet").Select(x => (string?)x.Attribute("name")).ToArray();
+        Check(names[0] == "Resultados", "XLSX exportado: asignar nombre predeterminado a hojas vacías");
+        Check(names[1] == "A_B" && names[2] == "A_B_2" && names[4] == "A_B_3",
+            "XLSX exportado: sanear y desambiguar nombres de hojas duplicados");
+        Check(names[3]?.Length == 31, "XLSX exportado: limitar nombres de hojas a 31 caracteres");
+        Check(names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Length,
+            "XLSX exportado: garantizar nombres de hojas únicos sin distinguir mayúsculas");
+    }
+
     var xlsx = Path.Combine(root, "sample.xlsx");
     CreateMinimalXlsx(xlsx);
     var excelRecords = FileReader.Read(xlsx, "Datos");
