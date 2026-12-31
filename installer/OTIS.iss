@@ -1,0 +1,203 @@
+#define MyAppName "OTIS Análisis Basic"
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
+
+[Setup]
+AppId={{8D4A6B7C-2F19-4A63-9D51-OTIS20261231}
+AppName={#MyAppName}
+AppVersion={#AppVersion}
+AppPublisher=OTIS
+DefaultDirName={autopf}\OTIS Análisis Basic
+DefaultGroupName=OTIS Análisis Basic
+DisableProgramGroupPage=yes
+OutputDir=..\artifacts\installer
+OutputBaseFilename=Instalar_OTIS
+SetupIconFile=
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+PrivilegesRequired=admin
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+UninstallDisplayIcon={app}\OTIS.Desktop.exe
+CloseApplications=yes
+RestartApplications=no
+SetupLogging=yes
+
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
+Name: "exceladdin"; Description: "Instalar y activar el complemento OTIS para Microsoft Excel"; GroupDescription: "Componentes opcionales:"; Flags: unchecked
+
+[Files]
+Source: "..\artifacts\OTIS-Complete\Desktop\OTIS.Desktop.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\artifacts\OTIS-Complete\ExcelAddIn\OTIS.ExcelAddIn.xll"; DestDir: "{app}\ExcelAddIn"; Flags: ignoreversion; Tasks: exceladdin
+Source: "..\artifacts\OTIS-Complete\ExcelAddIn\OTIS.ExcelAddIn-x86.xll"; DestDir: "{app}\ExcelAddIn"; Flags: ignoreversion; Tasks: exceladdin
+
+[Icons]
+Name: "{group}\OTIS Análisis Basic"; Filename: "{app}\OTIS.Desktop.exe"
+Name: "{autodesktop}\OTIS Análisis Basic"; Filename: "{app}\OTIS.Desktop.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\OTIS.Desktop.exe"; Description: "Abrir OTIS Análisis Basic"; Flags: postinstall nowait skipifsilent
+
+[Code]
+var
+  ExcelArchPage: TWizardPage;
+  ExcelArchCombo: TNewComboBox;
+
+function DetectExcelBitness: string;
+var
+  Value: string;
+begin
+  Result := '';
+  if RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\Office\ClickToRun\Configuration', 'Platform', Value) then
+  begin
+    Value := Lowercase(Value);
+    if Pos('x86', Value) > 0 then Result := 'x86'
+    else if Pos('x64', Value) > 0 then Result := 'x64';
+  end;
+  if (Result = '') and RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\Office\16.0\Outlook', 'Bitness', Value) then
+  begin
+    Value := Lowercase(Value);
+    if Pos('32', Value) > 0 then Result := 'x86'
+    else if Pos('64', Value) > 0 then Result := 'x64';
+  end;
+  if (Result = '') and RegQueryStringValue(HKLM32, 'SOFTWARE\Microsoft\Office\16.0\Outlook', 'Bitness', Value) then
+  begin
+    Value := Lowercase(Value);
+    if Pos('32', Value) > 0 then Result := 'x86'
+    else if Pos('64', Value) > 0 then Result := 'x64';
+  end;
+end;
+
+function GetExcelVersion: string;
+var
+  Versions: array of string;
+  I: Integer;
+  Key: string;
+begin
+  Versions := ['16.0', '15.0', '14.0', '12.0'];
+  Result := '16.0';
+  for I := 0 to GetArrayLength(Versions) - 1 do
+  begin
+    Key := 'SOFTWARE\Microsoft\Office\' + Versions[I] + '\Excel';
+    if RegKeyExists(HKLM64, Key) or RegKeyExists(HKLM32, Key) or RegKeyExists(HKCU, Key) then
+    begin
+      Result := Versions[I];
+      Exit;
+    end;
+  end;
+end;
+
+procedure InitializeWizard;
+var
+  Detected: string;
+begin
+  ExcelArchPage := CreateCustomPage(wpSelectTasks, 'Arquitectura de Excel', 'Selecciona la arquitectura de Microsoft Excel instalada en este equipo.');
+  ExcelArchCombo := TNewComboBox.Create(ExcelArchPage);
+  ExcelArchCombo.Parent := ExcelArchPage.Surface;
+  ExcelArchCombo.Left := 0;
+  ExcelArchCombo.Top := ScaleY(12);
+  ExcelArchCombo.Width := ScaleX(300);
+  ExcelArchCombo.Style := csDropDownList;
+  ExcelArchCombo.Items.Add('Excel de 64 bits');
+  ExcelArchCombo.Items.Add('Excel de 32 bits');
+  Detected := DetectExcelBitness;
+  if Detected = 'x86' then ExcelArchCombo.ItemIndex := 1
+  else ExcelArchCombo.ItemIndex := 0;
+end;
+
+function ShouldSkipPage(CurPageID: Integer): Boolean;
+begin
+  Result := (CurPageID = ExcelArchPage.ID) and not WizardIsTaskSelected('exceladdin');
+end;
+
+function FindFreeOpenValue(const Key: string; const XllPath: string): string;
+var
+  I: Integer;
+  Candidate: string;
+  Existing: string;
+begin
+  Result := 'OPEN';
+  for I := 0 to 99 do
+  begin
+    if I = 0 then Candidate := 'OPEN'
+    else Candidate := 'OPEN' + IntToStr(I);
+    if not RegQueryStringValue(HKCU, Key, Candidate, Existing) then
+    begin
+      Result := Candidate;
+      Exit;
+    end;
+    if Pos(Lowercase(XllPath), Lowercase(Existing)) > 0 then
+    begin
+      Result := Candidate;
+      Exit;
+    end;
+  end;
+end;
+
+procedure RegisterExcelAddIn;
+var
+  Key: string;
+  XllPath: string;
+  ValueName: string;
+  Version: string;
+begin
+  Version := GetExcelVersion;
+  Key := 'Software\Microsoft\Office\' + Version + '\Excel\Options';
+  if ExcelArchCombo.ItemIndex = 1 then
+    XllPath := ExpandConstant('{app}\ExcelAddIn\OTIS.ExcelAddIn-x86.xll')
+  else
+    XllPath := ExpandConstant('{app}\ExcelAddIn\OTIS.ExcelAddIn.xll');
+
+  if not FileExists(XllPath) then
+  begin
+    MsgBox('No se encontró el complemento de Excel para la arquitectura seleccionada. OTIS Desktop sí quedó instalado. Puedes volver a ejecutar el instalador y seleccionar la arquitectura correcta.', mbError, MB_OK);
+    Exit;
+  end;
+
+  ValueName := FindFreeOpenValue(Key, XllPath);
+  if not RegWriteStringValue(HKCU, Key, ValueName, '"' + XllPath + '"') then
+    MsgBox('OTIS se instaló, pero Windows no permitió registrar el complemento automáticamente. Puedes activarlo desde Excel > Archivo > Opciones > Complementos > Ir > Examinar.', mbError, MB_OK)
+  else
+    MsgBox('El complemento OTIS quedó instalado y registrado para Excel de ' + IIf(ExcelArchCombo.ItemIndex = 1, '32', '64') + ' bits. Cierra y vuelve a abrir Excel para cargarlo.', mbInformation, MB_OK);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('exceladdin') then
+    RegisterExcelAddIn;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Versions: array of string;
+  I: Integer;
+  J: Integer;
+  Key: string;
+  ValueName: string;
+  Existing: string;
+  XllMarker: string;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Versions := ['16.0', '15.0', '14.0', '12.0'];
+    XllMarker := Lowercase('OTIS.ExcelAddIn');
+    for I := 0 to GetArrayLength(Versions) - 1 do
+    begin
+      Key := 'Software\Microsoft\Office\' + Versions[I] + '\Excel\Options';
+      for J := 0 to 99 do
+      begin
+        if J = 0 then ValueName := 'OPEN'
+        else ValueName := 'OPEN' + IntToStr(J);
+        if RegQueryStringValue(HKCU, Key, ValueName, Existing) then
+          if Pos(XllMarker, Lowercase(Existing)) > 0 then
+            RegDeleteValue(HKCU, Key, ValueName);
+      end;
+    end;
+  end;
+end;
