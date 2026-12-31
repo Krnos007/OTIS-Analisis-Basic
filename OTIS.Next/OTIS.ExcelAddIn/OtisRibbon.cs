@@ -26,6 +26,13 @@ public sealed class OtisRibbon : ExcelRibbon
                           screentip="Abrir OTIS Análisis Basic"
                           supertip="Abre la aplicación OTIS para analizar archivos Excel y CSV localmente."
                           onAction="OnOpenDesktop"/>
+                  <button id="btnAnalyzeActiveWorkbook"
+                          label="Analizar libro activo"
+                          size="large"
+                          imageMso="TableAnalyze"
+                          screentip="Enviar el libro activo a OTIS"
+                          supertip="Abre OTIS con la ruta del libro y la hoja activa. El libro se procesa localmente y en modo de solo lectura."
+                          onAction="OnAnalyzeActiveWorkbook"/>
                   <button id="btnAboutOtis"
                           label="Acerca de OTIS"
                           imageMso="Info"
@@ -39,40 +46,85 @@ public sealed class OtisRibbon : ExcelRibbon
 
     public void OnOpenDesktop(IRibbonControl control)
     {
+        try { LaunchDesktop(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"No se pudo abrir OTIS. {ex.GetBaseException().Message}",
+                "OTIS Análisis Basic", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    public void OnAnalyzeActiveWorkbook(IRibbonControl control)
+    {
         try
         {
-            var xllPath = ExcelDna.Integration.ExcelDnaUtil.XllPath;
-            var addInDirectory = Path.GetDirectoryName(xllPath)
-                ?? throw new InvalidOperationException("No se pudo determinar la carpeta del complemento.");
-            var installDirectory = Directory.GetParent(addInDirectory)?.FullName
-                ?? throw new InvalidOperationException("No se pudo determinar la carpeta de instalación.");
-            var desktopPath = Path.Combine(installDirectory, "OTIS.Desktop.exe");
-
-            if (!File.Exists(desktopPath))
+            dynamic excel = ExcelDna.Integration.ExcelDnaUtil.Application;
+            dynamic workbook = excel.ActiveWorkbook;
+            if (workbook is null)
             {
-                MessageBox.Show(
-                    "No se encontró OTIS.Desktop.exe junto al complemento. Repara la instalación de OTIS.",
-                    "OTIS Análisis Basic",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                MessageBox.Show("Abre primero un libro en Excel.", "OTIS Análisis Basic",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            Process.Start(new ProcessStartInfo
+            var workbookPath = Convert.ToString(workbook.FullName) ?? "";
+            if (string.IsNullOrWhiteSpace(workbookPath) || !File.Exists(workbookPath))
             {
-                FileName = desktopPath,
-                UseShellExecute = true,
-                WorkingDirectory = installDirectory
-            });
+                MessageBox.Show("Guarda primero el libro en el equipo. OTIS necesita una ruta local para procesarlo.",
+                    "OTIS Análisis Basic", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var extension = Path.GetExtension(workbookPath);
+            if (!extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".csv", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("Esta versión admite libros XLSX/XLSM y archivos CSV. Guarda o exporta el libro a uno de esos formatos.",
+                    "OTIS Análisis Basic", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string sheetName = "";
+            if (!extension.Equals(".csv", StringComparison.OrdinalIgnoreCase))
+            {
+                dynamic activeSheet = excel.ActiveSheet;
+                sheetName = Convert.ToString(activeSheet.Name) ?? "";
+            }
+
+            LaunchDesktop(workbookPath, sheetName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                $"No se pudo abrir OTIS. {ex.Message}",
-                "OTIS Análisis Basic",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            MessageBox.Show($"No se pudo obtener el libro activo de Excel. {ex.GetBaseException().Message}",
+                "OTIS Análisis Basic", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private static void LaunchDesktop(string? filePath = null, string? sheetName = null)
+    {
+        var xllPath = ExcelDna.Integration.ExcelDnaUtil.XllPath;
+        var addInDirectory = Path.GetDirectoryName(xllPath)
+            ?? throw new InvalidOperationException("No se pudo determinar la carpeta del complemento.");
+        var installDirectory = Directory.GetParent(addInDirectory)?.FullName
+            ?? throw new InvalidOperationException("No se pudo determinar la carpeta de instalación.");
+        var desktopPath = Path.Combine(installDirectory, "OTIS.Desktop.exe");
+
+        if (!File.Exists(desktopPath))
+            throw new FileNotFoundException("No se encontró OTIS.Desktop.exe. Repara la instalación de OTIS.", desktopPath);
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = desktopPath,
+            UseShellExecute = true,
+            WorkingDirectory = installDirectory
+        };
+        if (!string.IsNullOrWhiteSpace(filePath))
+        {
+            startInfo.ArgumentList.Add(filePath);
+            startInfo.ArgumentList.Add(sheetName ?? "");
+        }
+        Process.Start(startInfo);
     }
 
     public void OnAbout(IRibbonControl control)
