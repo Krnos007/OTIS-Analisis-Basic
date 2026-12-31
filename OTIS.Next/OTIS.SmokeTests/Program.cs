@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using OTIS.Engine;
 using OTIS.ExcelAddIn;
 
@@ -34,6 +35,12 @@ try
     Check(OtisFunctions.PhoneStatus("+1 202-555-0100") == "syntax_only", "Excel-DNA: función OTIS.ESTADOTELEFONO");
     Check(OtisFunctions.PhoneCountry("+1 202-555-0100") == "US/CA", "Excel-DNA: función OTIS.PAISDETELEFONO");
     Check(OtisFunctions.PhoneComparisonKey("+1 202-555-0100") == "12025550100", "Excel-DNA: función OTIS.CLAVEDECOMPARACION");
+
+    var ribbonXml = new OtisRibbon().GetCustomUI("Microsoft.Excel.Workbook");
+    var ribbonDocument = XDocument.Parse(ribbonXml);
+    XNamespace ribbonNs = "http://schemas.microsoft.com/office/2009/07/customui";
+    Check(ribbonDocument.Descendants(ribbonNs + "tab").Any(x => (string?)x.Attribute("label") == "OTIS"), "Excel-DNA: pestaña Ribbon OTIS");
+    Check(ribbonDocument.Descendants(ribbonNs + "button").Count() == 2, "Excel-DNA: botones Abrir OTIS y Acerca de");
 
     var summary = JsonSerializer.SerializeToElement(Operations.Execute("summary_cdr", csv, null, null));
     Check(summary.GetProperty("valid_communications").GetInt32() == 2, "CDR: comunicaciones válidas");
