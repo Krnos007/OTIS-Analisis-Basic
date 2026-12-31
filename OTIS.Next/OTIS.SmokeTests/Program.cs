@@ -234,6 +234,14 @@ try
     Check(roundTripSummary[0].SourceSheet == "Resumen", "XLSX multihoja: conservar hoja Resumen");
     Check(roundTripSummary[0].Values.GetValueOrDefault("Valor") == "summary_cdr", "XLSX multihoja: conservar valor del resumen");
 
+    var selectedSheetMerge = JsonSerializer.SerializeToElement(Operations.Execute("merge_files", multiSheetPath, "Resultados",
+        Options(JsonSerializer.Serialize(new Dictionary<string, string[]> { ["paths"] = new[] { csv } }))));
+    Check(selectedSheetMerge.GetProperty("record_count").GetInt32() == 3,
+        "Operaciones: merge_files respeta la hoja seleccionada del archivo principal");
+    var selectedSheetRows = selectedSheetMerge.GetProperty("records");
+    Check(selectedSheetRows[0].GetProperty("source_sheet").GetString() == "Resultados",
+        "Operaciones: merge_files conserva procedencia de la hoja seleccionada");
+
     var roundTripResults = FileReader.Read(multiSheetPath, "Resultados");
     Check(roundTripResults.Count == 1, "XLSX multihoja: releer resultados");
     Check(roundTripResults[0].Values.GetValueOrDefault("source_file") == Path.GetFullPath(csv), "XLSX multihoja: conservar ruta de origen");

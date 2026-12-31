@@ -22,7 +22,7 @@ public static class Operations
             "common_contacts" => ContactAnalysis.CommonContacts(records, GetStringArray(options, "subject_numbers")),
             "relationship_graph" => RelationshipGraph.Analyze(records, GetStringArray(options, "subject_numbers"), GetInt(options, "max_levels", 3), GetInt(options, "max_routes", 5000), GetInt(options, "max_edge_visits", 200000)),
             "compare_files" => CompareFiles(path, options),
-            "merge_files" => MergeFiles(path, options),
+            "merge_files" => MergeFiles(path, sheet, options),
             _ => throw new ArgumentException($"Operación aún no implementada en el motor C#: {operation}")
         };
     }
@@ -37,14 +37,15 @@ public static class Operations
         return FileSetOperations.Compare(first, second);
     }
 
-    private static object MergeFiles(string firstPath, Dictionary<string, System.Text.Json.JsonElement> options)
+    private static object MergeFiles(string firstPath, string? firstSheet, Dictionary<string, System.Text.Json.JsonElement> options)
     {
         var paths = new List<string> { firstPath };
         if (options.TryGetValue("paths", out var values) && values.ValueKind == System.Text.Json.JsonValueKind.Array)
             paths.AddRange(values.EnumerateArray().Where(x => x.ValueKind == System.Text.Json.JsonValueKind.String)
                 .Select(x => x.GetString()!).Where(x => !string.IsNullOrWhiteSpace(x)));
         if (paths.Count > 100) throw new ArgumentException("La unión admite como máximo 100 archivos por ejecución.");
-        var sets = paths.Select(p => (IReadOnlyList<SourceRecord>)FileReader.Read(p)).ToList();
+        // Respect the sheet selected for the primary workbook; additional files remain whole-file imports.
+        var sets = paths.Select((p, index) => (IReadOnlyList<SourceRecord>)FileReader.Read(p, index == 0 ? firstSheet : null)).ToList();
         return FileSetOperations.Merge(sets);
     }
 
