@@ -172,6 +172,43 @@ jobs:
           $size = (Get-Item "artifacts/installer/Instalar_OTIS.exe").Length
           if ($size -lt 10000000) { throw "El instalador generado parece incompleto ($size bytes)." }
 
+      - name: Probar instalación y desinstalación silenciosa
+        shell: pwsh
+        run: |
+          $installer = (Resolve-Path "artifacts/installer/Instalar_OTIS.exe").Path
+          $install = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=exceladdin" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "La instalación silenciosa terminó con código $($install.ExitCode)." }
+          $appDir = Join-Path $env:ProgramFiles "OTIS Análisis Basic"
+          foreach ($file in @("OTIS.Desktop.exe", "ExcelAddIn/OTIS.ExcelAddIn.xll", "ExcelAddIn/OTIS.ExcelAddIn-x86.xll")) {
+            if (-not (Test-Path (Join-Path $appDir $file))) { throw "Falta un componente instalado: $file" }
+          }
+          $registered = $false
+          foreach ($version in @("16.0", "15.0", "14.0", "12.0")) {
+            $key = "HKCU:\Software\Microsoft\Office\$version\Excel\Options"
+            if (Test-Path $key) {
+              $props = Get-ItemProperty -Path $key
+              foreach ($property in $props.PSObject.Properties) {
+                if ($property.Name -match "^OPEN\d*$" -and "$($property.Value)" -match "OTIS.ExcelAddIn") { $registered = $true }
+              }
+            }
+          }
+          if (-not $registered) { throw "El complemento se copió pero no quedó registrado para Excel." }
+          $uninstaller = Join-Path $appDir "unins000.exe"
+          if (-not (Test-Path $uninstaller)) { throw "No se encontró el desinstalador de OTIS." }
+          $remove = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "La desinstalación silenciosa terminó con código $($remove.ExitCode)." }
+          foreach ($version in @("16.0", "15.0", "14.0", "12.0")) {
+            $key = "HKCU:\Software\Microsoft\Office\$version\Excel\Options"
+            if (Test-Path $key) {
+              $props = Get-ItemProperty -Path $key
+              foreach ($property in $props.PSObject.Properties) {
+                if ($property.Name -match "^OPEN\d*$" -and "$($property.Value)" -match "OTIS.ExcelAddIn") {
+                  throw "El desinstalador dejó una entrada OTIS en el registro de Excel."
+                }
+              }
+            }
+          }
+
       - name: Guardar instalador OTIS
         if: success()
         uses: actions/upload-artifact@v4
