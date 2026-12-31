@@ -629,7 +629,7 @@ public sealed class MainForm : Form
                 new XlsxExporter.WorksheetData("Resultados", columns.Select(column => column.HeaderText).ToList(), resultRows),
                 new XlsxExporter.WorksheetData("Procedencia", ["Registro exportado", "Conjunto", "Archivo de origen", "Hoja de origen", "Fila de origen"], provenanceRows)
             ]);
-            _status.Text = $"Libro OTIS exportado: {visibleRows.Count:N0} registros y {provenanceRows.Count:N0} referencias de procedencia. La fuente permanece intacta.";
+            _status.Text = $"Libro OTIS exportado: {visibleRows.Count:N0} registros y {provenanceRows.Count:N0} referencias de procedencia. El archivo fuente permanece intacto.";
         }
         catch (Exception ex)
         {
