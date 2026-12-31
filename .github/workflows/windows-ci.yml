@@ -98,12 +98,33 @@ jobs:
           if (-not (Test-Path "artifacts/OTIS-Desktop-win-x64/OTIS.Desktop.exe")) {
             throw "La publicación terminó sin generar OTIS.Desktop.exe."
           }
+          New-Item -ItemType Directory -Force -Path "artifacts/OTIS-Complete/Desktop" | Out-Null
+          New-Item -ItemType Directory -Force -Path "artifacts/OTIS-Complete/ExcelAddIn" | Out-Null
+          Copy-Item "artifacts/OTIS-Desktop-win-x64/OTIS.Desktop.exe" "artifacts/OTIS-Complete/Desktop/OTIS.Desktop.exe"
+
+      - name: Verificar y empaquetar complemento Excel x64
+        shell: pwsh
+        run: |
+          $addinProject = "OTIS.Next/OTIS.ExcelAddIn/OTIS.ExcelAddIn.csproj"
+          dotnet build $addinProject -c Release --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $output = "OTIS.Next/OTIS.ExcelAddIn/bin/Release/net10.0-windows"
+          $xll = Get-ChildItem $output -Filter *.xll -Recurse |
+            Where-Object { $_.Name -match "64.*packed|packed.*64" } |
+            Select-Object -First 1
+          if ($null -eq $xll) {
+            throw "Excel-DNA compiló sin producir un XLL x64 empaquetado. Revisar salidas en $output."
+          }
+          Copy-Item $xll.FullName "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn.xll"
+          if (-not (Test-Path "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn.xll")) {
+            throw "No se pudo copiar el complemento Excel-DNA."
+          }
 
       - name: Guardar ejecutable y artefactos
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: OTIS-Windows-x64
-          path: artifacts/OTIS-Desktop-win-x64/OTIS.Desktop.exe
+          name: OTIS-Complete-Windows-x64
+          path: artifacts/OTIS-Complete/
           if-no-files-found: error
           retention-days: 14
