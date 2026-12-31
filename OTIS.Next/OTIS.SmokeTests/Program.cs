@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using OTIS.Engine;
+using OTIS.ExcelAddIn;
 
 var root = Path.Combine(Path.GetTempPath(), "otis-smoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
@@ -29,6 +30,10 @@ try
     Check(phone.Normalized == "+12025550100", "Teléfonos: normalización internacional");
     Check(phone.ValidationStatus == "syntax_only", "Teléfonos: estado de validación");
     Check(PhoneNormalization.Normalize("12A45").ValidationStatus == "ambiguous", "Teléfonos: rechazar letras y extensiones ambiguas");
+    Check(OtisFunctions.NormalizePhone("+1 202-555-0100") == "+12025550100", "Excel-DNA: función OTIS.NORMALIZARTELEFONO");
+    Check(OtisFunctions.PhoneStatus("+1 202-555-0100") == "syntax_only", "Excel-DNA: función OTIS.ESTADOTELEFONO");
+    Check(OtisFunctions.PhoneCountry("+1 202-555-0100") == "US/CA", "Excel-DNA: función OTIS.PAISDETELEFONO");
+    Check(OtisFunctions.PhoneComparisonKey("+1 202-555-0100") == "12025550100", "Excel-DNA: función OTIS.CLAVEDECOMPARACION");
 
     var summary = JsonSerializer.SerializeToElement(Operations.Execute("summary_cdr", csv, null, null));
     Check(summary.GetProperty("valid_communications").GetInt32() == 2, "CDR: comunicaciones válidas");
