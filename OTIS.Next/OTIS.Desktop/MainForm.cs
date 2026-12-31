@@ -605,25 +605,71 @@ public sealed class MainForm : Form
                 new[] { "Filtro aplicado", _filter.Text },
                 new[] { "Archivo original modificado", "No" }
             };
-            var provenanceRows = visibleRows.Select(row => (IReadOnlyList<string>)new[]
+            var selectedCollection = Convert.ToString(_collectionSelector.SelectedValue) ?? "";
+            summaryRows.Insert(2, new[] { "Conjunto de resultados", selectedCollection });
+            var provenanceRows = new List<IReadOnlyList<string>>();
+            for (var index = 0; index < visibleRows.Count; index++)
             {
-                FindCell(row, "source_file") ?? "",
-                FindCell(row, "source_sheet") ?? "",
-                FindCell(row, "source_row") ?? ""
-            }).ToList();
+                var row = visibleRows[index];
+                var sources = ExtractProvenance(row);
+                foreach (var source in sources)
+                    provenanceRows.Add(new[]
+                    {
+                        (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        selectedCollection,
+                        source.File,
+                        source.Sheet,
+                        source.Row
+                    });
+            }
 
             XlsxExporter.ExportWorkbook(dialog.FileName,
             [
                 new XlsxExporter.WorksheetData("Resumen", ["Campo", "Valor"], summaryRows),
                 new XlsxExporter.WorksheetData("Resultados", columns.Select(column => column.HeaderText).ToList(), resultRows),
-                new XlsxExporter.WorksheetData("Procedencia", ["Archivo de origen", "Hoja de origen", "Fila de origen"], provenanceRows)
+                new XlsxExporter.WorksheetData("Procedencia", ["Registro exportado", "Conjunto", "Archivo de origen", "Hoja de origen", "Fila de origen"], provenanceRows)
             ]);
-            _status.Text = "Libro OTIS exportado con resumen, resultados y procedencia. El archivo fuente permanece intacto.";
+            _status.Text = $"Libro OTIS exportado: {visibleRows.Count:N0} registros y {provenanceRows.Count:N0} referencias de procedencia. La fuente permanece intacta.";
         }
         catch (Exception ex)
         {
             MessageBox.Show(this, $"No se pudo exportar el libro: {ex.Message}", "OTIS", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private static List<(string File, string Sheet, string Row)> ExtractProvenance(DataGridViewRow row)
+    {
+        var sources = new List<(string File, string Sheet, string Row)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Add(string? file, string? sheet, string? sourceRow)
+        {
+            if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(sourceRow)) return;
+            var key = file + "\\u001f" + sheet + "\\u001f" + sourceRow;
+            if (seen.Add(key)) sources.Add((file, sheet ?? "", sourceRow));
+        }
+
+        Add(FindCell(row, "source_file"), FindCell(row, "source_sheet"), FindCell(row, "source_row"));
+        foreach (DataGridViewCell cell in row.Cells)
+        {
+            if (cell.OwningColumn?.Name.EndsWith("sources", StringComparison.OrdinalIgnoreCase) != true) continue;
+            var raw = Convert.ToString(cell.Value);
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            try
+            {
+                using var document = JsonDocument.Parse(raw);
+                if (document.RootElement.ValueKind != JsonValueKind.Array) continue;
+                foreach (var item in document.RootElement.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+                    Add(item.TryGetProperty("source_file", out var file) ? file.ToString() : null,
+                        item.TryGetProperty("source_sheet", out var sheet) ? sheet.ToString() : null,
+                        item.TryGetProperty("source_row", out var sourceRow) ? sourceRow.ToString() : null);
+                }
+            }
+            catch (JsonException) { }
+        }
+        return sources;
     }
 
     private void SaveResult()
