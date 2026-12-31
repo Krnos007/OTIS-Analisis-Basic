@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: otis-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -40,6 +44,7 @@ jobs:
             Write-Host "No se encontró carpeta tests; se omite pytest."
           } else {
             python -m pytest -q
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
       - name: Preparar .NET 10
@@ -80,17 +85,19 @@ jobs:
             Where-Object { $_.FullName -notmatch '\\.git|\\bin|\\obj' } |
             Select-Object -First 1
           if ($null -eq $desktop) {
-            Write-Host "No se encontró OTIS.Desktop.csproj; se omite publicación."
-            exit 0
+            throw "No se encontró OTIS.Desktop.csproj; no se puede generar el ejecutable."
           }
           dotnet publish $desktop.FullName -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/OTIS-Desktop-win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "artifacts/OTIS-Desktop-win-x64/OTIS.Desktop.exe")) {
+            throw "La publicación terminó sin generar OTIS.Desktop.exe."
+          }
 
       - name: Guardar ejecutable y artefactos
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: OTIS-Windows-x64
-          path: artifacts/
-          if-no-files-found: warn
+          path: artifacts/OTIS-Desktop-win-x64/OTIS.Desktop.exe
+          if-no-files-found: error
           retention-days: 14
