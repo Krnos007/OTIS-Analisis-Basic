@@ -101,7 +101,11 @@ public static class XlsxExporter
     }
 
     private static string RemoveInvalidXmlCharacters(string value) =>
-        string.Concat(value.EnumerateRunes().Where(rune => XmlConvert.IsXmlChar(rune.Value)));
+        string.Concat(value.EnumerateRunes().Where(rune =>
+            rune.Value is 0x9 or 0xA or 0xD ||
+            (rune.Value >= 0x20 && rune.Value <= 0xD7FF) ||
+            (rune.Value >= 0xE000 && rune.Value <= 0xFFFD) ||
+            (rune.Value >= 0x10000 && rune.Value <= 0x10FFFF)));
 
     private static string ColumnName(int number)
     {
