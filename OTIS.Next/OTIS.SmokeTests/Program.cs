@@ -61,6 +61,9 @@ try
           !OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.xlsb") &&
           !OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.txt"),
           "Excel-DNA: rechazar formatos no admitidos");
+    Check(!OtisRibbon.IsSupportedWorkbookPath(null) &&
+          !OtisRibbon.IsSupportedWorkbookPath(string.Empty),
+          "Excel-DNA: rechazar rutas vacías o nulas");
 
     var summary = JsonSerializer.SerializeToElement(Operations.Execute("summary_cdr", csv, null, null));
     Check(summary.GetProperty("valid_communications").GetInt32() == 2, "CDR: comunicaciones válidas");
