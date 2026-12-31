@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using OTIS.Engine;
 
@@ -13,33 +15,95 @@ try
 
     var records = FileReader.Read(csv);
     Check(records.Count == 2, "CSV: lectura de dos registros");
-    Check(records[0].SourceRow == 2 && records[1].SourceRow == 3, "Procedencia: filas originales");
-    Check(Path.GetFullPath(csv) == records[0].SourceFile, "Procedencia: ruta absoluta");
-    Check(records[0].Normalized.GetValueOrDefault("origin") == "+12025550100", "Normalización de encabezados");
+    Check(records[0].SourceRow == 2 && records[1].SourceRow == 3, "CSV: filas originales");
+    Check(Path.GetFullPath(csv) == records[0].SourceFile, "CSV: ruta absoluta de procedencia");
+    Check(records[0].Normalized.GetValueOrDefault("origin") == "+12025550100", "CSV: normalización de encabezados");
+
+    var multiline = Path.Combine(root, "multiline.csv");
+    File.WriteAllText(multiline, "id;nota\n1;\"primera línea\nsegunda línea\"\n2;normal\n", new UTF8Encoding(false));
+    var multilineRecords = FileReader.Read(multiline);
+    Check(multilineRecords.Count == 2, "CSV: campos entrecomillados multilínea");
+    Check(multilineRecords[0].Values["nota"] == "primera línea\nsegunda línea", "CSV: conservar salto de línea dentro de campo");
 
     var phone = PhoneNormalization.Normalize("+1 202-555-0100");
-    Check(phone.Normalized == "+12025550100", "Normalización telefónica internacional");
-    Check(phone.ValidationStatus == "syntax_only", "Estado de validación telefónica");
+    Check(phone.Normalized == "+12025550100", "Teléfonos: normalización internacional");
+    Check(phone.ValidationStatus == "syntax_only", "Teléfonos: estado de validación");
+    Check(PhoneNormalization.Normalize("12A45").ValidationStatus == "ambiguous", "Teléfonos: rechazar letras y extensiones ambiguas");
 
-    var summary = JsonSerializer.SerializeToElement(
-        Operations.Execute("summary_cdr", csv, null, null));
-    Check(summary.GetProperty("valid_communications").GetInt32() == 2, "Estadísticas CDR: comunicaciones válidas");
-    Check(summary.GetProperty("total_duration_seconds").GetInt64() == 130, "Estadísticas CDR: duración total");
+    var summary = JsonSerializer.SerializeToElement(Operations.Execute("summary_cdr", csv, null, null));
+    Check(summary.GetProperty("valid_communications").GetInt32() == 2, "CDR: comunicaciones válidas");
+    Check(summary.GetProperty("total_duration_seconds").GetInt64() == 130, "CDR: duración total");
 
-    var validation = JsonSerializer.SerializeToElement(
-        Operations.Execute("validate_records", csv, null, null));
-    Check(validation.GetProperty("invalid_records").GetInt32() == 0, "Validación de registros");
+    var validation = JsonSerializer.SerializeToElement(Operations.Execute("validate_records", csv, null, null));
+    Check(validation.GetProperty("invalid_records").GetInt32() == 0, "Validación: registros correctos");
 
-    var dedup = JsonSerializer.SerializeToElement(
-        Operations.Execute("deduplicate_exact", csv, null, null));
+    var dedup = JsonSerializer.SerializeToElement(Operations.Execute("deduplicate_exact", csv, null, null));
     Check(dedup.GetProperty("kept_count").GetInt32() == 1, "Deduplicación: conservar un registro");
     Check(dedup.GetProperty("exact_duplicates_count").GetInt32() == 1, "Deduplicación: detectar duplicado exacto");
+
+    var xlsx = Path.Combine(root, "sample.xlsx");
+    CreateMinimalXlsx(xlsx);
+    var excelRecords = FileReader.Read(xlsx, "Datos");
+    Check(excelRecords.Count == 1, "XLSX: lectura de hoja solicitada");
+    Check(excelRecords[0].SourceSheet == "Datos", "XLSX: conservar nombre de hoja");
+    Check(excelRecords[0].SourceRow == 8, "XLSX: conservar número real de fila");
+    Check(excelRecords[0].Normalized.GetValueOrDefault("origin") == "+12025550100", "XLSX: leer cadenas compartidas y normalizar encabezados");
+    Check(Path.GetFullPath(xlsx) == excelRecords[0].SourceFile, "XLSX: ruta absoluta de procedencia");
+
+    var missingSheetThrown = false;
+    try { _ = FileReader.Read(xlsx, "NoExiste"); }
+    catch (InvalidDataException) { missingSheetThrown = true; }
+    Check(missingSheetThrown, "XLSX: informar hoja inexistente");
 
     Console.WriteLine("OTIS C# smoke tests: todas las comprobaciones aprobadas.");
 }
 finally
 {
     try { Directory.Delete(root, recursive: true); } catch { }
+}
+
+static void CreateMinimalXlsx(string path)
+{
+    using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+    AddXml(archive, "xl/workbook.xml",
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+          <sheets><sheet name="Datos" sheetId="1" r:id="rId1"/></sheets>
+        </workbook>
+        """);
+    AddXml(archive, "xl/_rels/workbook.xml.rels",
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+        </Relationships>
+        """);
+    AddXml(archive, "xl/sharedStrings.xml",
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="4" uniqueCount="4">
+          <si><t>Origen</t></si><si><t>Destino</t></si>
+          <si><t>+12025550100</t></si><si><t>+12025550199</t></si>
+        </sst>
+        """);
+    AddXml(archive, "xl/worksheets/sheet1.xml",
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+          <sheetData>
+            <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>
+            <row r="8"><c r="A8" t="s"><v>2</v></c><c r="B8" t="s"><v>3</v></c></row>
+          </sheetData>
+        </worksheet>
+        """);
+}
+
+static void AddXml(ZipArchive archive, string path, string xml)
+{
+    var entry = archive.CreateEntry(path);
+    using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+    writer.Write(xml);
 }
 
 static void Check(bool condition, string name)
