@@ -66,6 +66,48 @@ try
     Check(dedup.GetProperty("exact_duplicates_count").GetInt32() == 1, "Deduplicación: detectar duplicado exacto");
 
 
+    // Cobertura sintética del contrato público de las 14 operaciones del motor.
+    var operationsCsv = Path.Combine(root, "operations.csv");
+    File.WriteAllText(operationsCsv,
+        "Origen;Destino;Fecha;Duración;Tipo;Mensaje;Dirección;Número;Antena;Provincia;Municipio\\n" +
+        "+12025550100;+12025550199;2026-12-30 10:30:00;30;SMS;hola;outgoing;+12025550100;CELL-1;Pinar;Centro\\n" +
+        "+12025550101;+12025550199;2026-12-30 10:30:00;20;SMS;hola dos;incoming;+12025550101;CELL-1;Pinar;Centro\\n" +
+        "+12025550199;+12025550101;2026-12-30 10:30:00;10;CDR;;outgoing;+12025550199;CELL-2;Pinar;Centro\\n");
+
+    JsonElement Op(string name, string optionsJson = "{}") =>
+        JsonSerializer.SerializeToElement(Operations.Execute(name, operationsCsv, null, Options(optionsJson)));
+
+    var readOp = Op("read_records");
+    Check(readOp.GetProperty("row_count").GetInt32() == 3, "Operaciones: read_records");
+    var searchOp = Op("global_search", """{"query":"hola"}""");
+    Check(searchOp.GetProperty("total_match_count").GetInt32() == 2, "Operaciones: global_search");
+    var dedupOp = Op("deduplicate_exact");
+    Check(dedupOp.GetProperty("kept_count").GetInt32() == 3, "Operaciones: deduplicate_exact conserva filas distintas");
+    var cdrOp = Op("summary_cdr");
+    Check(cdrOp.GetProperty("valid_communications").GetInt32() == 3, "Operaciones: summary_cdr");
+    var smsOp = Op("summary_sms");
+    Check(smsOp.GetProperty("total_sms").GetInt32() == 2, "Operaciones: summary_sms");
+    var locationsOp = Op("summary_locations");
+    Check(locationsOp.GetProperty("location_records").GetInt32() == 3, "Operaciones: summary_locations");
+    var compareLocationsOp = Op("compare_locations", """{"number_a":"+12025550100","number_b":"+12025550101","window_minutes":0}""");
+    Check(compareLocationsOp.GetProperty("coincidence_count").GetInt32() == 1, "Operaciones: compare_locations");
+    var separateOp = Op("separate_communications", """{"selected_numbers":["+12025550100","+12025550199","+12025550101"]}""");
+    Check(separateOp.GetProperty("record_count").GetInt32() == 3, "Operaciones: separate_communications");
+    var validationOp = Op("validate_records");
+    Check(validationOp.GetProperty("invalid_records").GetInt32() == 0, "Operaciones: validate_records");
+    var normalizeOp = Op("normalize_phones", """{"fields":["origin"],"assume_national":false}""");
+    Check(normalizeOp.GetProperty("phone_values_processed").GetInt32() == 3, "Operaciones: normalize_phones");
+    var contactsOp = Op("common_contacts", """{"subject_numbers":["+12025550100","+12025550101"]}""");
+    Check(contactsOp.GetProperty("counts").GetProperty("shared_contacts").GetInt32() == 1, "Operaciones: common_contacts");
+    var graphOp = Op("relationship_graph", """{"subject_numbers":["+12025550100","+12025550101"],"max_levels":3}""");
+    Check(graphOp.GetProperty("directed_edges").GetArrayLength() >= 2, "Operaciones: relationship_graph");
+    var compareFilesOp = JsonSerializer.SerializeToElement(Operations.Execute("compare_files", operationsCsv, null,
+        Options("""{"second_path":"PLACEHOLDER"}""".Replace("PLACEHOLDER", csv))));
+    Check(compareFilesOp.GetProperty("count_a").GetInt32() == 3, "Operaciones: compare_files");
+    var mergeOp = JsonSerializer.SerializeToElement(Operations.Execute("merge_files", operationsCsv, null,
+        Options("""{"paths":["PLACEHOLDER"]}""".Replace("PLACEHOLDER", csv))));
+    Check(mergeOp.GetProperty("record_count").GetInt32() == 5, "Operaciones: merge_files");
+
     var exportPath = Path.Combine(root, "OTIS_resultados.xlsx");
     XlsxExporter.Export(exportPath,
         new[] { "Teléfono", "Observación" },
@@ -224,6 +266,13 @@ static void AddXml(ZipArchive archive, string path, string xml)
     var entry = archive.CreateEntry(path);
     using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
     writer.Write(xml);
+}
+
+static Dictionary<string, JsonElement> Options(string json)
+{
+    using var document = JsonDocument.Parse(json);
+    return document.RootElement.EnumerateObject()
+        .ToDictionary(x => x.Name, x => x.Value.Clone(), StringComparer.Ordinal);
 }
 
 static void Check(bool condition, string name)
