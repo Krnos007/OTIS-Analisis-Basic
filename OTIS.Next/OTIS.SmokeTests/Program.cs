@@ -69,10 +69,10 @@ try
     // Cobertura sintética del contrato público de las 14 operaciones del motor.
     var operationsCsv = Path.Combine(root, "operations.csv");
     File.WriteAllText(operationsCsv,
-        "Origen;Destino;Fecha;Duración;Tipo;Mensaje;Dirección;Número;Antena;Provincia;Municipio\\n" +
-        "+12025550100;+12025550199;2026-12-30 10:30:00;30;SMS;hola;outgoing;+12025550100;CELL-1;Pinar;Centro\\n" +
-        "+12025550101;+12025550199;2026-12-30 10:30:00;20;SMS;hola dos;incoming;+12025550101;CELL-1;Pinar;Centro\\n" +
-        "+12025550199;+12025550101;2026-12-30 10:30:00;10;CDR;;outgoing;+12025550199;CELL-2;Pinar;Centro\\n");
+        "Origen;Destino;Fecha;Duración;Tipo;Mensaje;Dirección;Número;Antena;Provincia;Municipio\n" +
+        "+12025550100;+12025550199;2026-12-30 10:30:00;30;SMS;hola;outgoing;+12025550100;CELL-1;Pinar;Centro\n" +
+        "+12025550101;+12025550199;2026-12-30 10:30:00;20;SMS;hola dos;incoming;+12025550101;CELL-1;Pinar;Centro\n" +
+        "+12025550199;+12025550101;2026-12-30 10:30:00;10;CDR;;outgoing;+12025550199;CELL-2;Pinar;Centro\n");
 
     JsonElement Op(string name, string optionsJson = "{}") =>
         JsonSerializer.SerializeToElement(Operations.Execute(name, operationsCsv, null, Options(optionsJson)));
