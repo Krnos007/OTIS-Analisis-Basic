@@ -127,7 +127,13 @@ begin
   Result := (CurPageID = ExcelArchPage.ID) and ((not WizardIsTaskSelected('exceladdin')) or (DetectExcelBitness <> ''));
 end;
 
-function FindFreeOpenValue(const Key: string; const XllPath: string): string;
+function GetExcelRegistryRoot: Integer;
+begin
+  if ExcelArchCombo.ItemIndex = 1 then Result := HKCU32
+  else Result := HKCU64;
+end;
+
+function FindFreeOpenValue(const RootKey: Integer; const Key: string; const XllPath: string): string;
 var
   I: Integer;
   Candidate: string;
@@ -138,7 +144,7 @@ begin
   begin
     if I = 0 then Candidate := 'OPEN'
     else Candidate := 'OPEN' + IntToStr(I);
-    if not RegQueryStringValue(HKCU, Key, Candidate, Existing) then
+    if not RegQueryStringValue(RootKey, Key, Candidate, Existing) then
     begin
       Result := Candidate;
       Exit;
@@ -158,13 +164,15 @@ var
   ValueName: string;
   Version: string;
   BitnessText: string;
+  RootKey: Integer;
 begin
   Version := GetExcelVersion;
-  Key := 'Software\Microsoft\Office\' + Version + '\Excel\Options';
+  Key := 'Software\\Microsoft\\Office\\' + Version + '\\Excel\\Options';
+  RootKey := GetExcelRegistryRoot;
   if ExcelArchCombo.ItemIndex = 1 then
-    XllPath := ExpandConstant('{app}\ExcelAddIn\OTIS.ExcelAddIn-x86.xll')
+    XllPath := ExpandConstant('{app}\\ExcelAddIn\\OTIS.ExcelAddIn-x86.xll')
   else
-    XllPath := ExpandConstant('{app}\ExcelAddIn\OTIS.ExcelAddIn.xll');
+    XllPath := ExpandConstant('{app}\\ExcelAddIn\\OTIS.ExcelAddIn.xll');
 
   if not FileExists(XllPath) then
   begin
@@ -172,8 +180,8 @@ begin
     Exit;
   end;
 
-  ValueName := FindFreeOpenValue(Key, XllPath);
-  if not RegWriteStringValue(HKCU, Key, ValueName, '/R "' + XllPath + '"') then
+  ValueName := FindFreeOpenValue(RootKey, Key, XllPath);
+  if not RegWriteStringValue(RootKey, Key, ValueName, '/R "' + XllPath + '"') then
     MsgBox('OTIS se instaló, pero Windows no permitió registrar el complemento automáticamente. Puedes activarlo desde Excel > Archivo > Opciones > Complementos > Ir > Examinar.', mbError, MB_OK)
   else
   begin
@@ -198,7 +206,7 @@ begin
     RegisterExcelAddIn;
 end;
 
-procedure CompactOpenValues(const Key: string);
+procedure CompactOpenValues(const RootKey: Integer; const Key: string);
 var
   SourceIndex: Integer;
   TargetIndex: Integer;
@@ -211,29 +219,44 @@ begin
   begin
     if SourceIndex = 0 then SourceName := 'OPEN'
     else SourceName := 'OPEN' + IntToStr(SourceIndex);
-    if RegQueryStringValue(HKCU, Key, SourceName, Existing) then
+    if RegQueryStringValue(RootKey, Key, SourceName, Existing) then
     begin
       if TargetIndex = 0 then TargetName := 'OPEN'
       else TargetName := 'OPEN' + IntToStr(TargetIndex);
       if TargetIndex <> SourceIndex then
       begin
-        RegWriteStringValue(HKCU, Key, TargetName, Existing);
-        RegDeleteValue(HKCU, Key, SourceName);
+        RegWriteStringValue(RootKey, Key, TargetName, Existing);
+        RegDeleteValue(RootKey, Key, SourceName);
       end;
       TargetIndex := TargetIndex + 1;
     end;
   end;
 end;
 
+procedure RemoveOTISOpenValues(const RootKey: Integer; const Key: string);
+var
+  J: Integer;
+  ValueName: string;
+  Existing: string;
+  XllMarker: string;
+begin
+  XllMarker := Lowercase('OTIS.ExcelAddIn');
+  for J := 0 to 99 do
+  begin
+    if J = 0 then ValueName := 'OPEN'
+    else ValueName := 'OPEN' + IntToStr(J);
+    if RegQueryStringValue(RootKey, Key, ValueName, Existing) then
+      if Pos(XllMarker, Lowercase(Existing)) > 0 then
+        RegDeleteValue(RootKey, Key, ValueName);
+  end;
+  CompactOpenValues(RootKey, Key);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Versions: array[0..3] of string;
   I: Integer;
-  J: Integer;
   Key: string;
-  ValueName: string;
-  Existing: string;
-  XllMarker: string;
 begin
   if CurUninstallStep = usUninstall then
   begin
@@ -241,19 +264,11 @@ begin
     Versions[1] := '15.0';
     Versions[2] := '14.0';
     Versions[3] := '12.0';
-    XllMarker := Lowercase('OTIS.ExcelAddIn');
     for I := 0 to 3 do
     begin
-      Key := 'Software\Microsoft\Office\' + Versions[I] + '\Excel\Options';
-      for J := 0 to 99 do
-      begin
-        if J = 0 then ValueName := 'OPEN'
-        else ValueName := 'OPEN' + IntToStr(J);
-        if RegQueryStringValue(HKCU, Key, ValueName, Existing) then
-          if Pos(XllMarker, Lowercase(Existing)) > 0 then
-            RegDeleteValue(HKCU, Key, ValueName);
-      end;
-      CompactOpenValues(Key);
+      Key := 'Software\\Microsoft\\Office\\' + Versions[I] + '\\Excel\\Options';
+      RemoveOTISOpenValues(HKCU32, Key);
+      RemoveOTISOpenValues(HKCU64, Key);
     end;
   end;
 end;
