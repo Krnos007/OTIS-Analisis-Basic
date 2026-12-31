@@ -1,0 +1,12 @@
+{
+  "version": "0.8.0",
+  "reference_country": "CU",
+  "offline_only": true,
+  "include_hidden_worksheets": false,
+  "analyze_hidden_or_filtered_rows": true,
+  "runtime_directory": "Runtime",
+  "temp_directory": "%TEMP%/OTIS_Analisis_Basic",
+  "logs_directory": "%TEMP%/OTIS_Analisis_Basic/Logs",
+  "diagnostic_logging": "metadata_only",
+  "max_request_bytes": 8388608
+}

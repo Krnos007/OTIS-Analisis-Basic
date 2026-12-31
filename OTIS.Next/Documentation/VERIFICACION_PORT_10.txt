@@ -1,0 +1,25 @@
+OTIS C# PORT 10 — VERIFICACIÓN
+Fecha: 2026-12-31
+
+Pruebas ejecutadas sobre el motor Python de referencia incluido:
+- pytest: 150 passed.
+- unittest discover -s Tests: 64 passed.
+- python -m compileall -q Engine Tests: correcto.
+
+Comprobaciones estáticas del cambio C#:
+- Botón y callback de navegación: PASS.
+- Guarda de Windows: PASS.
+- Resolución del ProgID Excel.Application: PASS.
+- Apertura del libro en solo lectura: PASS.
+- Desactivación de macros antes de abrir: PASS.
+- Activación de hoja y selección de fila: PASS.
+- Conservación de apertura con aplicación predeterminada: PASS.
+- Ausencia de clientes de red en MainForm: PASS.
+- XML del proyecto: PASS.
+- Llaves C# balanceadas: PASS.
+
+Limitaciones:
+- No hay dotnet, msbuild, csc ni Excel de escritorio en el entorno.
+- No se compiló C# ni se ejecutó la automatización COM.
+- La navegación en Excel requiere validación manual en Windows con Excel instalado.
+- Las 150 pruebas pytest y 64 unittest corresponden a la suite Python del paquete; no son pruebas unitarias del código C#.

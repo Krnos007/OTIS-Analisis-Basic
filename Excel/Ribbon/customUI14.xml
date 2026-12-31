@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <ribbon>
+    <tabs>
+      <tab id="tabOTISBasic" label="OTIS Basic">
+        <group id="grpData" label="Datos y validación">
+          <button id="btnRead" label="Leer registros" size="large" onAction="OTIS_LeerHoja"/>
+          <button id="btnValidate" label="Validar datos" size="large" onAction="OTIS_ValidarDatos"/>
+          <button id="btnNormalize" label="Normalizar teléfonos" onAction="OTIS_NormalizarTelefonos"/>
+          <button id="btnDeduplicate" label="Duplicados exactos" onAction="OTIS_Deduplicar"/>
+        </group>
+        <group id="grpStats" label="Estadísticas">
+          <button id="btnCDR" label="Resumen CDR" size="large" onAction="OTIS_ResumenCDR"/>
+          <button id="btnSMS" label="Resumen SMS" onAction="OTIS_ResumenSMS"/>
+          <button id="btnLocations" label="Antenas y ubicaciones" onAction="OTIS_ResumenAntenas"/>
+        </group>
+        <group id="grpAnalysis" label="Análisis">
+          <button id="btnSeparate" label="Separar comunicaciones" onAction="OTIS_SepararComunicaciones"/>
+          <button id="btnCommon" label="Contactos comunes" onAction="OTIS_ContactosComunes"/>
+          <button id="btnGraph" label="Grafo de relaciones" onAction="OTIS_GrafoRelaciones"/>
+          <button id="btnSearch" label="Buscar registros" onAction="OTIS_Buscar"/>
+          <button id="btnCompareLocations" label="Comparar ubicaciones" onAction="OTIS_CompararUbicaciones"/>
+        </group>
+        <group id="grpFiles" label="Archivos y conjuntos">
+          <button id="btnCompareFiles" label="Comparar archivos" size="large" onAction="OTIS_CompararArchivos"/>
+          <button id="btnMergeFiles" label="Combinar registros" onAction="OTIS_UnirArchivos"/>
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

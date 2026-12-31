@@ -1,0 +1,28 @@
+# .NET build output
+**/bin/
+**/obj/
+**/publish/
+Dist/
+artifacts/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local runtime data
+Logs/*
+Temp/*
+Runtime/*
+!Logs/.keep
+!Temp/.keep
+!Runtime/.keep
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

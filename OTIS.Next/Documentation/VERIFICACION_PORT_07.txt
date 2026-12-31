@@ -1,0 +1,11 @@
+OTIS C# Port 07 — verificación realizada en entorno de desarrollo
+
+- ZIP de entrada: Port 06, SHA-256 906ec35157f4db7a5402d6e7af864e1db4774b45b8e563daa4c0868124823800
+- pytest: 143 passed (16.94 s)
+- unittest: 64 passed
+- compileall Engine Tests: correcto
+- Verificaciones estáticas de MainForm.cs: 8/8 correctas (estructura de pestañas, filtro, doble clic, metadatos de procedencia, copia, JSON conservado, ausencia de APIs de red y balance de llaves)
+- XML del proyecto WinForms: parseo correcto
+- Integridad del ZIP de salida: pendiente de comprobación al empaquetar
+
+No se pudo compilar C# ni producir EXE: dotnet y csc no están instalados en el entorno. Las comprobaciones estáticas no sustituyen una compilación.

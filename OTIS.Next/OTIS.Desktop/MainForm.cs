@@ -1,0 +1,397 @@
+using System.Text.Json;
+using System.Data;
+using System.Diagnostics;
+using OTIS.Engine;
+
+namespace OTIS.Desktop;
+
+public sealed class MainForm : Form
+{
+    private readonly TextBox _file = new() { Dock = DockStyle.Fill, ReadOnly = true };
+    private readonly TextBox _sheet = new() { Width = 180, PlaceholderText = "Nombre de hoja (opcional)" };
+    private readonly ComboBox _operation = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+    private readonly TextBox _options = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Font = new Font("Consolas", 9), Text = "{}" };
+    private readonly TextBox _output = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, Font = new Font("Consolas", 9) };
+    private readonly DataGridView _grid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect };
+    private readonly TextBox _filter = new() { Dock = DockStyle.Fill, PlaceholderText = "Filtrar resultados…" };
+    private readonly Button _run = new() { Text = "Ejecutar análisis", AutoSize = true };
+    private readonly Button _save = new() { Text = "Guardar JSON", AutoSize = true, Enabled = false };
+    private readonly Button _exportExcel = new() { Text = "Exportar tabla a Excel…", AutoSize = true, Enabled = false };
+    private readonly Button _openSource = new() { Text = "Abrir fuente de fila seleccionada", AutoSize = true, Enabled = false };
+    private readonly Button _navigateExcel = new() { Text = "Ir a fila en Excel", AutoSize = true, Enabled = false };
+    private readonly Label _rowCount = new() { AutoSize = true, Text = "0 filas" };
+    private readonly Label _status = new() { AutoSize = true, Text = "Listo. El procesamiento se realiza localmente." };
+    private string? _lastJson;
+
+    private sealed record OperationChoice(string Name, string Label);
+
+    private static readonly OperationChoice[] OperationsList =
+    [
+        new("read_records", "Leer registros"), new("summary_cdr", "Estadísticas CDR"),
+        new("summary_sms", "Estadísticas SMS"), new("summary_locations", "Estadísticas de antenas"),
+        new("compare_locations", "Comparar ubicaciones"), new("separate_communications", "Separar comunicaciones"),
+        new("common_contacts", "Contactos comunes"), new("relationship_graph", "Grafo de relaciones"),
+        new("global_search", "Búsqueda global"), new("compare_files", "Comparar archivos"),
+        new("merge_files", "Unir archivos"), new("deduplicate_exact", "Deduplicar registros"),
+        new("normalize_phones", "Normalizar teléfonos"), new("validate_records", "Validar registros")
+    ];
+
+    public MainForm()
+    {
+        Text = "OTIS Análisis Basic — versión de desarrollo";
+        Width = 1180; Height = 780; MinimumSize = new Size(900, 600);
+        StartPosition = FormStartPosition.CenterScreen;
+        BuildLayout();
+        _operation.DataSource = OperationsList.ToList();
+        _operation.DisplayMember = "Label";
+        _operation.ValueMember = "Name";
+        _run.Click += async (_, _) => await RunAnalysisAsync();
+        _save.Click += (_, _) => SaveResult();
+        _exportExcel.Click += (_, _) => ExportTable();
+        _openSource.Click += (_, _) => OpenSelectedSource();
+        _navigateExcel.Click += (_, _) => NavigateToSelectedExcelRow();
+        _grid.SelectionChanged += (_, _) => UpdateSourceButton();
+        _filter.TextChanged += (_, _) => ApplyGridFilter();
+        _grid.CellDoubleClick += (_, e) => ShowSourceLocation(e.RowIndex);
+    }
+
+    private void BuildLayout()
+    {
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 1, RowCount = 5 };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        Controls.Add(root);
+
+        var heading = new Label { Text = "OTIS ANÁLISIS BASIC", Font = new Font("Segoe UI", 17, FontStyle.Bold), AutoSize = true, Padding = new Padding(0, 0, 0, 8) };
+        root.Controls.Add(heading, 0, 0);
+
+        var source = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 3, AutoSize = true };
+        source.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        source.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        source.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        source.Controls.Add(_file, 0, 0);
+        var browse = new Button { Text = "Abrir Excel / CSV…", AutoSize = true };
+        browse.Click += (_, _) => SelectFile();
+        source.Controls.Add(browse, 1, 0);
+        source.Controls.Add(_sheet, 2, 0);
+        root.Controls.Add(source, 0, 1);
+
+        var config = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(0, 8, 0, 8) };
+        config.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); config.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        config.RowStyles.Add(new RowStyle(SizeType.AutoSize)); config.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        config.Controls.Add(new Label { Text = "Operación", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 5, 12, 0) }, 0, 0);
+        config.Controls.Add(_operation, 1, 0);
+        config.Controls.Add(new Label { Text = "Parámetros JSON", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 8, 12, 0) }, 0, 1);
+        config.Controls.Add(_options, 1, 1);
+        root.Controls.Add(config, 0, 2);
+
+        var resultPanel = new GroupBox { Text = "Resultados: tabla filtrable y detalle JSON", Dock = DockStyle.Fill, Padding = new Padding(8) };
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        var tableTab = new TabPage("Tabla");
+        var tableLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+        tableLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        tableLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        tableLayout.Controls.Add(_filter, 0, 0);
+        tableLayout.Controls.Add(_grid, 0, 1);
+        tableTab.Controls.Add(tableLayout);
+        var jsonTab = new TabPage("JSON");
+        jsonTab.Controls.Add(_output);
+        tabs.TabPages.Add(tableTab); tabs.TabPages.Add(jsonTab);
+        resultPanel.Controls.Add(tabs);
+        root.Controls.Add(resultPanel, 0, 3);
+
+        var footer = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(0, 8, 0, 0) };
+        footer.Controls.Add(_run); footer.Controls.Add(_save); footer.Controls.Add(_exportExcel); footer.Controls.Add(_openSource); footer.Controls.Add(_navigateExcel); footer.Controls.Add(_rowCount); footer.Controls.Add(_status);
+        root.Controls.Add(footer, 0, 4);
+    }
+
+    private void SelectFile()
+    {
+        using var dialog = new OpenFileDialog { Filter = "Archivos compatibles|*.csv;*.xlsx;*.xlsm|CSV|*.csv|Libros Excel|*.xlsx;*.xlsm", CheckFileExists = true };
+        if (dialog.ShowDialog(this) == DialogResult.OK) { _file.Text = dialog.FileName; _output.Clear(); _lastJson = null; _save.Enabled = false; _exportExcel.Enabled = false; _openSource.Enabled = false; _navigateExcel.Enabled = false; _grid.DataSource = null; _rowCount.Text = "0 filas"; }
+    }
+
+    private async Task RunAnalysisAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_file.Text) || !File.Exists(_file.Text))
+        {
+            MessageBox.Show(this, "Seleccione primero un archivo CSV o Excel válido.", "OTIS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        Dictionary<string, JsonElement> options;
+        try
+        {
+            using var doc = JsonDocument.Parse(_options.Text);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("Los parámetros deben ser un objeto JSON.");
+            options = doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal);
+        }
+        catch (JsonException ex)
+        {
+            MessageBox.Show(this, $"Parámetros JSON inválidos: {ex.Message}", "OTIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _run.Enabled = false; _save.Enabled = false; _openSource.Enabled = false; _navigateExcel.Enabled = false; _status.Text = "Procesando localmente…";
+        _output.Clear();
+        try
+        {
+            var operation = (string?)_operation.SelectedValue ?? "read_records";
+            var path = _file.Text;
+            var sheet = string.IsNullOrWhiteSpace(_sheet.Text) ? null : _sheet.Text.Trim();
+            var result = await Task.Run(() => Operations.Execute(operation, path, sheet, options));
+            _lastJson = JsonSerializer.Serialize(new { status = "ok", operation, result }, new JsonSerializerOptions { WriteIndented = true });
+            _output.Text = _lastJson;
+            PopulateResultGrid(result);
+            _save.Enabled = true; _exportExcel.Enabled = _grid.Columns.Count > 0 && _grid.Rows.Cast<DataGridViewRow>().Any(r => !r.IsNewRow); UpdateRowCount(); UpdateSourceButton(); _status.Text = "Finalizado localmente. Puede exportar filas visibles o abrir el archivo fuente de una fila.";
+        }
+        catch (Exception ex)
+        {
+            _lastJson = JsonSerializer.Serialize(new { status = "error", error = new { type = ex.GetType().Name, description = ex.Message } }, new JsonSerializerOptions { WriteIndented = true });
+            _output.Text = _lastJson; _grid.DataSource = null; _save.Enabled = true; _exportExcel.Enabled = false; _openSource.Enabled = false; _navigateExcel.Enabled = false; UpdateRowCount(); _status.Text = "La operación terminó con un error.";
+        }
+        finally { _run.Enabled = true; }
+    }
+
+
+    private void PopulateResultGrid(object result)
+    {
+        var json = JsonSerializer.SerializeToElement(result);
+        JsonElement rows = default;
+        string[] preferred = ["records", "kept_records", "duplicate_records", "results", "matches", "communications", "edges", "nodes", "common_contacts"];
+        foreach (var name in preferred)
+            if (TryFindArray(json, name, out rows) && rows.GetArrayLength() > 0) break;
+        if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() == 0)
+        {
+            var emptyTable = new DataTable();
+            emptyTable.Columns.Add("Resultado", typeof(string));
+            emptyTable.Rows.Add("No hay colección tabular; consulte la pestaña JSON.");
+            _grid.DataSource = emptyTable;
+            UpdateRowCount();
+            UpdateSourceButton();
+            return;
+        }
+        var objects = rows.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).ToList();
+        var columns = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var item in objects) CollectColumns(item, "", columns);
+        var resultTable = new DataTable();
+        foreach (var column in columns) resultTable.Columns.Add(column, typeof(string));
+        foreach (var item in objects)
+        {
+            var row = resultTable.NewRow();
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            Flatten(item, "", values);
+            foreach (var pair in values) if (resultTable.Columns.Contains(pair.Key)) row[pair.Key] = pair.Value;
+            resultTable.Rows.Add(row);
+        }
+        _grid.DataSource = resultTable;
+        ApplyGridFilter();
+        UpdateRowCount();
+        UpdateSourceButton();
+    }
+
+    private static bool TryFindArray(JsonElement element, string name, out JsonElement found)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+            foreach (var property in element.EnumerateObject())
+            {
+                if (property.NameEquals(name) && property.Value.ValueKind == JsonValueKind.Array) { found = property.Value; return true; }
+                if (TryFindArray(property.Value, name, out found)) return true;
+            }
+        else if (element.ValueKind == JsonValueKind.Array)
+            foreach (var child in element.EnumerateArray()) if (TryFindArray(child, name, out found)) return true;
+        found = default; return false;
+    }
+
+    private static void CollectColumns(JsonElement element, string prefix, SortedSet<string> columns)
+    {
+        if (element.ValueKind != JsonValueKind.Object) { if (prefix.Length > 0) columns.Add(prefix); return; }
+        foreach (var property in element.EnumerateObject())
+        {
+            var name = prefix.Length == 0 ? property.Name : prefix + "." + property.Name;
+            if (property.Value.ValueKind == JsonValueKind.Object) CollectColumns(property.Value, name, columns);
+            else columns.Add(name);
+        }
+    }
+
+    private static void Flatten(JsonElement element, string prefix, Dictionary<string, string> values)
+    {
+        if (element.ValueKind != JsonValueKind.Object) { if (prefix.Length > 0) values[prefix] = element.ToString(); return; }
+        foreach (var property in element.EnumerateObject())
+        {
+            var name = prefix.Length == 0 ? property.Name : prefix + "." + property.Name;
+            if (property.Value.ValueKind == JsonValueKind.Object) Flatten(property.Value, name, values);
+            else values[name] = property.Value.ValueKind == JsonValueKind.Array ? property.Value.GetRawText() : property.Value.ToString();
+        }
+    }
+
+    private void ApplyGridFilter()
+    {
+        foreach (DataGridViewRow row in _grid.Rows)
+        {
+            if (row.IsNewRow) continue;
+            row.Visible = string.IsNullOrWhiteSpace(_filter.Text) ||
+                row.Cells.Cast<DataGridViewCell>().Any(cell => Convert.ToString(cell.Value)?.Contains(_filter.Text.Trim(), StringComparison.OrdinalIgnoreCase) == true);
+        }
+        UpdateRowCount();
+    }
+
+    private void UpdateRowCount()
+    {
+        var total = _grid.Rows.Cast<DataGridViewRow>().Count(r => !r.IsNewRow);
+        var visible = _grid.Rows.Cast<DataGridViewRow>().Count(r => !r.IsNewRow && r.Visible);
+        _rowCount.Text = $"{visible:N0} de {total:N0} filas";
+    }
+
+    private void UpdateSourceButton()
+    {
+        var row = _grid.CurrentRow;
+        var hasSource = row is not null && !row.IsNewRow &&
+            !string.IsNullOrWhiteSpace(FindCell(row, "source_file")) &&
+            !string.IsNullOrWhiteSpace(FindCell(row, "source_row"));
+        _openSource.Enabled = hasSource;
+        var extension = hasSource ? Path.GetExtension(FindCell(row!, "source_file") ?? "") : "";
+        _navigateExcel.Enabled = hasSource && !string.IsNullOrWhiteSpace(FindCell(row!, "source_sheet")) &&
+            (extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) || extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void ShowSourceLocation(int rowIndex)
+    {
+        if (rowIndex < 0 || rowIndex >= _grid.Rows.Count) return;
+        var row = _grid.Rows[rowIndex];
+        var file = FindCell(row, "source_file");
+        var sheet = FindCell(row, "source_sheet");
+        var sourceRow = FindCell(row, "source_row");
+        if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(sourceRow))
+        {
+            _status.Text = "Esta fila no contiene metadatos de procedencia.";
+            return;
+        }
+        var location = $"{file}\t{sheet}\t{sourceRow}";
+        Clipboard.SetText(location);
+        _status.Text = $"Procedencia copiada: {file} | Hoja: {sheet ?? "(CSV)"} | Fila: {sourceRow}. Fuente sin modificar.";
+    }
+
+    private void OpenSelectedSource()
+    {
+        var row = _grid.CurrentRow;
+        if (row is null) return;
+        var file = FindCell(row, "source_file");
+        var sheet = FindCell(row, "source_sheet");
+        var sourceRow = FindCell(row, "source_row");
+        if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(sourceRow))
+        {
+            _status.Text = "La fila seleccionada no contiene una referencia de origen completa.";
+            return;
+        }
+        try
+        {
+            var fullPath = Path.GetFullPath(file);
+            if (!File.Exists(fullPath))
+            {
+                _status.Text = $"No se encuentra el archivo fuente: {fullPath}";
+                return;
+            }
+            Clipboard.SetText($"{fullPath}\t{sheet}\t{sourceRow}");
+            Process.Start(new ProcessStartInfo { FileName = fullPath, UseShellExecute = true });
+            _status.Text = $"Archivo fuente abierto. Referencia copiada: hoja {sheet ?? "(CSV)"}, fila {sourceRow}. OTIS no modifica la fuente.";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"No se pudo abrir la fuente: {ex.Message}";
+        }
+    }
+
+    private void NavigateToSelectedExcelRow()
+    {
+        var row = _grid.CurrentRow;
+        if (row is null) return;
+        var file = FindCell(row, "source_file");
+        var sheet = FindCell(row, "source_sheet");
+        var sourceRowText = FindCell(row, "source_row");
+        if (string.IsNullOrWhiteSpace(file) || string.IsNullOrWhiteSpace(sheet) ||
+            !int.TryParse(sourceRowText, out var sourceRow) || sourceRow < 1)
+        {
+            _status.Text = "La fila no contiene una referencia Excel válida.";
+            return;
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            _status.Text = "La navegación automática requiere Windows y Excel de escritorio.";
+            return;
+        }
+        var fullPath = Path.GetFullPath(file);
+        if (!File.Exists(fullPath))
+        {
+            _status.Text = $"No se encuentra el archivo fuente: {fullPath}";
+            return;
+        }
+        var extension = Path.GetExtension(fullPath);
+        if (!extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase))
+        {
+            _status.Text = "La navegación a celdas solo está disponible para libros XLSX/XLSM.";
+            return;
+        }
+        try
+        {
+            var excelType = Type.GetTypeFromProgID("Excel.Application", throwOnError: false);
+            if (excelType is null)
+            {
+                _status.Text = "Microsoft Excel de escritorio no está instalado. Puede abrir la fuente manualmente.";
+                return;
+            }
+            dynamic excel = Activator.CreateInstance(excelType)!;
+            excel.Visible = true;
+            excel.DisplayAlerts = false;
+            excel.AutomationSecurity = 3; // msoAutomationSecurityForceDisable: no ejecutar macros del libro.
+            dynamic workbook = excel.Workbooks.Open(fullPath, 0, true);
+            dynamic worksheet = workbook.Worksheets[sheet];
+            worksheet.Activate();
+            dynamic target = worksheet.Cells[sourceRow, 1];
+            excel.Goto(target, true);
+            target.Select();
+            _status.Text = $"Excel abierto en {sheet}!A{sourceRow}. Libro abierto en modo solo lectura; OTIS no modifica la fuente.";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"No se pudo navegar en Excel: {ex.GetBaseException().Message}";
+        }
+    }
+
+    private static string? FindCell(DataGridViewRow row, string columnName)
+    {
+        foreach (DataGridViewCell cell in row.Cells)
+            if (cell.OwningColumn?.Name.EndsWith(columnName, StringComparison.OrdinalIgnoreCase) == true)
+                return Convert.ToString(cell.Value);
+        return null;
+    }
+
+
+    private void ExportTable()
+    {
+        if (_grid.Columns.Count == 0) return;
+        using var dialog = new SaveFileDialog { Filter = "Libro Excel moderno|*.xlsx", FileName = "OTIS_resultados.xlsx", AddExtension = true, DefaultExt = "xlsx" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            XlsxExporter.Export(_grid, dialog.FileName);
+            _status.Text = "Tabla exportada a un libro Excel nuevo. El archivo fuente permanece intacto.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"No se pudo exportar el libro: {ex.Message}", "OTIS", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void SaveResult()
+    {
+        if (_lastJson is null) return;
+        using var dialog = new SaveFileDialog { Filter = "Archivo JSON|*.json", FileName = "OTIS_resultado.json", AddExtension = true };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        File.WriteAllText(dialog.FileName, _lastJson, new System.Text.UTF8Encoding(false));
+        _status.Text = "Resultado guardado localmente.";
+    }
+}

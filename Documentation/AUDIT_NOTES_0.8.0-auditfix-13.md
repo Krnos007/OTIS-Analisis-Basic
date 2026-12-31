@@ -1,0 +1,3 @@
+# Auditfix-13
+
+Base: auditfix-12. Se corrigió el indicador de truncamiento de rutas: solo se activa al encontrar una ruta adicional. El recorrido continúa a través de sujetos seleccionados, sin repetir nodos y respetando el máximo de saltos. Esta decisión amplía la semántica previa; los conteos de rutas pueden aumentar. Se optimizó el cálculo de contactos exclusivos mediante conteo de pertenencia. Pruebas de regresión: límite exacto, desbordamiento, sujeto intermedio y ciclos. pytest 93; unittest 64; compileall correcto. No se probó Excel/Windows ni estrés de memoria. El límite de rutas no limita el coste de exploración de caminos sin resultados; pendiente presupuesto explícito de exploración.
