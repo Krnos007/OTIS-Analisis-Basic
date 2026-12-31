@@ -11,7 +11,12 @@ var root = Path.Combine(Path.GetTempPath(), "otis-smoke-" + Guid.NewGuid().ToStr
 Directory.CreateDirectory(root);
 try
 {
-    var parsedPaths = MultiValueInput.Parse("C:\\datos\\CDR, diciembre.csv\\nC:\\datos\\CDR; enero.csv\\nC:\\datos\\normal.csv", paths: true);
+    var parsedPaths = MultiValueInput.Parse(string.Join(Environment.NewLine, new[]
+    {
+        @"C:\datos\CDR, diciembre.csv",
+        @"C:\datos\CDR; enero.csv",
+        @"C:\datos\normal.csv"
+    }), paths: true);
     Check(parsedPaths.Length == 3 &&
           parsedPaths[0] == "C:\\datos\\CDR, diciembre.csv" &&
           parsedPaths[1] == "C:\\datos\\CDR; enero.csv",
