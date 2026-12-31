@@ -1,8 +1,8 @@
 # OTIS Excel Add-in
 
-Complemento de Excel de 64 bits basado en Excel-DNA y en el motor compartido `OTIS.Engine`.
+Complemento de Excel basado en Excel-DNA y en el motor compartido `OTIS.Engine`. Se generan paquetes XLL para Excel x86 y x64.
 
-## Funciones de hoja incluidas en esta primera versión
+## Pestaña OTIS\n\nEl complemento incorpora una pestaña nativa **OTIS** en la cinta de Excel. El botón **Abrir OTIS** inicia la aplicación de escritorio instalada junto al complemento; **Acerca de OTIS** muestra la versión. La pestaña es el punto de entrada inicial: todavía no ejecuta análisis ni presenta un panel analítico dentro de Excel.\n\n## Funciones de hoja incluidas en esta primera versión
 
 - `=OTIS.NORMALIZARTELEFONO(A2)`: normaliza el número cuando puede hacerlo sin inventar un país para números nacionales ambiguos.
 - `=OTIS.ESTADOTELEFONO(A2)`: devuelve el estado de validación sintáctica.
