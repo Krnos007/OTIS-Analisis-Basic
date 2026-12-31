@@ -177,11 +177,16 @@ jobs:
           $size = (Get-Item "artifacts/installer/Instalar_OTIS.exe").Length
           if ($size -lt 10000000) { throw "El instalador generado parece incompleto ($size bytes)." }
 
-      - name: Probar instalación y desinstalación silenciosa
+      - name: Probar instalación y desinstalación silenciosa sin Internet
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $installer = (Resolve-Path "artifacts/installer/Instalar_OTIS.exe").Path
+          # Bloquea las conexiones salientes durante la instalación y desinstalación.
+          # Todos los prerrequisitos deben estar incluidos en el instalador.
+          $ruleName = "OTIS-Offline-Installer-Test"
+          New-NetFirewallRule -DisplayName $ruleName -Direction Outbound -Action Block -Profile Any -RemoteAddress Any | Out-Null
+          try {
+            $installer = (Resolve-Path "artifacts/installer/Instalar_OTIS.exe").Path
           $install = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=exceladdin" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "La instalación silenciosa terminó con código $($install.ExitCode)." }
           $appDir = Join-Path $env:ProgramFiles "OTIS Análisis Basic"
@@ -213,6 +218,12 @@ jobs:
                 }
               }
             }
+          }
+
+            Write-Host "Instalación, registro y desinstalación completados sin acceso a Internet."
+          }
+          finally {
+            Remove-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
           }
 
       - name: Guardar instalador OTIS
