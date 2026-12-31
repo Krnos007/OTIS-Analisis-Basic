@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using ExcelDna.Integration.CustomUI;
 
@@ -9,6 +10,7 @@ namespace OTIS.ExcelAddIn;
 /// First native Excel ribbon entry point. Analytical processing remains in OTIS.Engine;
 /// the desktop client is opened for workflows not yet exposed in the worksheet UI.
 /// </summary>
+[ComVisible(true)]
 public sealed class OtisRibbon : ExcelRibbon
 {
     public override string GetCustomUI(string ribbonId) => """
