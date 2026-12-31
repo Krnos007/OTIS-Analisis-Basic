@@ -102,10 +102,10 @@ try
     var graphOp = Op("relationship_graph", """{"subject_numbers":["+12025550100","+12025550101"],"max_levels":3}""");
     Check(graphOp.GetProperty("directed_edges").GetArrayLength() >= 2, "Operaciones: relationship_graph");
     var compareFilesOp = JsonSerializer.SerializeToElement(Operations.Execute("compare_files", operationsCsv, null,
-        Options("""{"second_path":"PLACEHOLDER"}""".Replace("PLACEHOLDER", csv))));
+        Options(JsonSerializer.Serialize(new Dictionary<string, string> { ["second_path"] = csv }))));
     Check(compareFilesOp.GetProperty("count_a").GetInt32() == 3, "Operaciones: compare_files");
     var mergeOp = JsonSerializer.SerializeToElement(Operations.Execute("merge_files", operationsCsv, null,
-        Options("""{"paths":["PLACEHOLDER"]}""".Replace("PLACEHOLDER", csv))));
+        Options(JsonSerializer.Serialize(new Dictionary<string, string[]> { ["paths"] = new[] { csv } }))));
     Check(mergeOp.GetProperty("record_count").GetInt32() == 5, "Operaciones: merge_files");
 
     var exportPath = Path.Combine(root, "OTIS_resultados.xlsx");
