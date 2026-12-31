@@ -29,7 +29,7 @@ El repositorio contiene el motor analítico C#, una aplicación WinForms, una CL
 
 El proyecto `installer/OTIS.iss` define un instalador Inno Setup llamado `Instalar_OTIS.exe`. Instala siempre OTIS Desktop y presenta una casilla opcional para instalar y registrar el complemento de Excel. Si se selecciona, permite elegir Excel de 32 o 64 bits (la detección automática se usa como valor inicial), instala el XLL correspondiente y registra su carga para el usuario actual. El desinstalador elimina el registro de inicio del complemento y los archivos de OTIS.
 
-El instalador es x64 porque la aplicación Desktop se publica para Windows x64; puede instalar el XLL x86 si Microsoft Excel es de 32 bits. No se requiere conexión a Internet para instalar ni ejecutar los componentes una vez descargado el instalador.
+El instalador es x64 porque la aplicación Desktop se publica para Windows x64; puede instalar el XLL x86 si Microsoft Excel es de 32 bits. Cuando se selecciona el complemento, el paquete incluye los instaladores oficiales de .NET 10 Desktop Runtime para x86 y x64, verifica sus hashes y firmas en CI e instala localmente la arquitectura correspondiente. Así, el equipo de destino no necesita descargar .NET ni disponer de conexión a Internet durante la instalación.
 
 ## Complemento de Excel (primera fase)
 
