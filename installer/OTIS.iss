@@ -35,12 +35,16 @@ Name: "exceladdin"; Description: "Instalar y activar el complemento OTIS para Mi
 Source: "..\artifacts\OTIS-Complete\Desktop\OTIS.Desktop.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\artifacts\OTIS-Complete\ExcelAddIn\OTIS.ExcelAddIn.xll"; DestDir: "{app}\ExcelAddIn"; Flags: ignoreversion; Tasks: exceladdin
 Source: "..\artifacts\OTIS-Complete\ExcelAddIn\OTIS.ExcelAddIn-x86.xll"; DestDir: "{app}\ExcelAddIn"; Flags: ignoreversion; Tasks: exceladdin
+Source: "..\artifacts\OTIS-Complete\Prerequisites\windowsdesktop-runtime-x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Tasks: exceladdin
+Source: "..\artifacts\OTIS-Complete\Prerequisites\windowsdesktop-runtime-x86.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Tasks: exceladdin
 
 [Icons]
 Name: "{group}\OTIS Análisis Basic"; Filename: "{app}\OTIS.Desktop.exe"
 Name: "{autodesktop}\OTIS Análisis Basic"; Filename: "{app}\OTIS.Desktop.exe"; Tasks: desktopicon
 
 [Run]
+Filename: "{tmp}\windowsdesktop-runtime-x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Instalando .NET 10 Desktop Runtime para Excel de 64 bits..."; Flags: runhidden waituntilterminated; Check: IsExcel64Selected
+Filename: "{tmp}\windowsdesktop-runtime-x86.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Instalando .NET 10 Desktop Runtime para Excel de 32 bits..."; Flags: runhidden waituntilterminated; Check: IsExcel32Selected
 Filename: "{app}\OTIS.Desktop.exe"; Description: "Abrir OTIS Análisis Basic"; Flags: postinstall nowait skipifsilent
 
 [Code]
@@ -70,6 +74,11 @@ begin
     Value := Lowercase(Value);
     if Pos('32', Value) > 0 then Result := 'x86'
     else if Pos('64', Value) > 0 then Result := 'x64';
+  end;
+  if Result = '' then
+  begin
+    if RegKeyExists(HKLM32, 'SOFTWARE\Microsoft\Office\16.0\Excel\InstallRoot') then Result := 'x86'
+    else if RegKeyExists(HKLM64, 'SOFTWARE\Microsoft\Office\16.0\Excel\InstallRoot') then Result := 'x64';
   end;
 end;
 
@@ -115,7 +124,7 @@ end;
 
 function ShouldSkipPage(CurPageID: Integer): Boolean;
 begin
-  Result := (CurPageID = ExcelArchPage.ID) and not WizardIsTaskSelected('exceladdin');
+  Result := (CurPageID = ExcelArchPage.ID) and ((not WizardIsTaskSelected('exceladdin')) or (DetectExcelBitness <> ''));
 end;
 
 function FindFreeOpenValue(const Key: string; const XllPath: string): string;
@@ -171,6 +180,16 @@ begin
     if ExcelArchCombo.ItemIndex = 1 then BitnessText := '32' else BitnessText := '64';
     MsgBox('El complemento OTIS quedó instalado y registrado para Excel de ' + BitnessText + ' bits. Cierra y vuelve a abrir Excel para cargarlo.', mbInformation, MB_OK);
   end;
+end;
+
+function IsExcel64Selected: Boolean;
+begin
+  Result := WizardIsTaskSelected('exceladdin') and (ExcelArchCombo.ItemIndex = 0);
+end;
+
+function IsExcel32Selected: Boolean;
+begin
+  Result := WizardIsTaskSelected('exceladdin') and (ExcelArchCombo.ItemIndex = 1);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
