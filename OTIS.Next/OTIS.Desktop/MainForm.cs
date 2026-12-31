@@ -10,6 +10,8 @@ public sealed class MainForm : Form
     private readonly TextBox _file = new() { Dock = DockStyle.Fill, ReadOnly = true };
     private readonly TextBox _sheet = new() { Width = 180, PlaceholderText = "Nombre de hoja (opcional)" };
     private readonly ComboBox _operation = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+    private readonly ComboBox _collectionSelector = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+    private readonly Dictionary<string, JsonElement> _resultCollections = new(StringComparer.Ordinal);
     private readonly TextBox _options = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Font = new Font("Consolas", 9), Text = "{}", Visible = false };
     private readonly FlowLayoutPanel _parameterPanel = new() { Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true, Padding = new Padding(4) };
     private readonly CheckBox _advancedMode = new() { Text = "Editar parámetros JSON (avanzado)", AutoSize = true };
@@ -49,6 +51,7 @@ public sealed class MainForm : Form
         _operation.DisplayMember = "Label";
         _operation.ValueMember = "Name";
         _operation.SelectedIndexChanged += (_, _) => BuildParameterControls();
+        _collectionSelector.SelectedIndexChanged += (_, _) => DisplaySelectedCollection();
         _advancedMode.CheckedChanged += (_, _) =>
         {
             _options.Visible = _advancedMode.Checked;
@@ -122,11 +125,18 @@ public sealed class MainForm : Form
         var resultPanel = new GroupBox { Text = "Resultados: tabla filtrable y detalle JSON", Dock = DockStyle.Fill, Padding = new Padding(8) };
         var tabs = new TabControl { Dock = DockStyle.Fill };
         var tableTab = new TabPage("Tabla");
-        var tableLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
+        var tableLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1 };
+        tableLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
         tableLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
         tableLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        tableLayout.Controls.Add(_filter, 0, 0);
-        tableLayout.Controls.Add(_grid, 0, 1);
+        var collectionRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        collectionRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        collectionRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        collectionRow.Controls.Add(new Label { Text = "Conjunto de resultados:", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 7, 8, 0) }, 0, 0);
+        collectionRow.Controls.Add(_collectionSelector, 1, 0);
+        tableLayout.Controls.Add(collectionRow, 0, 0);
+        tableLayout.Controls.Add(_filter, 0, 1);
+        tableLayout.Controls.Add(_grid, 0, 2);
         tableTab.Controls.Add(tableLayout);
         var jsonTab = new TabPage("JSON");
         jsonTab.Controls.Add(_output);
@@ -307,15 +317,19 @@ public sealed class MainForm : Form
     }
 
 
+    private sealed record ResultCollectionChoice(string Path, string Label);
+
     private void PopulateResultGrid(object result)
     {
         var json = JsonSerializer.SerializeToElement(result);
-        JsonElement rows = default;
+        _resultCollections.Clear();
+        CollectResultArrays(json, "", _resultCollections);
+
         var operation = _operation.SelectedValue as string ?? "";
-        string[] operationCollections = operation switch
+        string[] preferred = operation switch
         {
-            "relationship_graph" => ["directed_edges", "routes_between_subjects", "edges", "nodes"],
-            "common_contacts" => ["shared_contacts", "exclusive_contacts", "direct_subject_communications", "contacts_by_subject", "common_contacts"],
+            "relationship_graph" => ["directed_edges", "routes_between_subjects"],
+            "common_contacts" => ["shared_contacts", "exclusive_contacts", "contacts_by_subject", "direct_subject_communications"],
             "summary_locations" => ["frequency_by_antenna", "frequency_by_area", "frequency_by_number", "activity_by_day"],
             "compare_files" => ["exact_match_groups", "only_in_a", "only_in_b"],
             "compare_locations" => ["matches"],
@@ -325,27 +339,62 @@ public sealed class MainForm : Form
             "merge_files" => ["records"],
             "global_search" => ["matches"],
             "read_records" => ["records"],
-            _ => Array.Empty<string>()
+            _ => ["records", "results", "matches"]
         };
-        string[] preferred = operationCollections
-            .Concat(["records", "kept_records", "duplicate_records", "results", "matches",
-                "communications", "directed_edges", "routes_between_subjects", "shared_contacts",
-                "exclusive_contacts", "direct_subject_communications", "contacts_by_subject",
-                "frequency_by_antenna", "frequency_by_area", "frequency_by_number", "activity_by_day",
-                "exact_match_groups", "only_in_a", "only_in_b", "edges", "nodes", "common_contacts"])
-            .Distinct(StringComparer.Ordinal).ToArray();
-        foreach (var name in preferred)
-            if (TryFindArray(json, name, out rows) && rows.GetArrayLength() > 0) break;
-        if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() == 0)
+        var ordered = _resultCollections.Keys
+            .OrderBy(path =>
+            {
+                var index = Array.FindIndex(preferred, name =>
+                    path.Equals(name, StringComparison.Ordinal) ||
+                    path.StartsWith(name + ".", StringComparison.Ordinal));
+                return index < 0 ? int.MaxValue : index;
+            })
+            .ThenBy(path => path, StringComparer.Ordinal)
+            .Select(path => new ResultCollectionChoice(path, path.Replace('.', ' ')))
+            .ToList();
+
+        _collectionSelector.DataSource = null;
+        _collectionSelector.DisplayMember = nameof(ResultCollectionChoice.Label);
+        _collectionSelector.ValueMember = nameof(ResultCollectionChoice.Path);
+        _collectionSelector.DataSource = ordered;
+        _collectionSelector.Enabled = ordered.Count > 0;
+        if (ordered.Count == 0)
         {
             var emptyTable = new DataTable();
             emptyTable.Columns.Add("Resultado", typeof(string));
-            emptyTable.Rows.Add("No hay colección tabular; consulte la pestaña JSON.");
+            emptyTable.Rows.Add("No hay colecciones tabulares; consulte la pestaña JSON.");
             _grid.DataSource = emptyTable;
             UpdateRowCount();
             UpdateSourceButton();
             return;
         }
+        _collectionSelector.SelectedIndex = 0;
+        DisplaySelectedCollection();
+    }
+
+    private static void CollectResultArrays(JsonElement element, string prefix, Dictionary<string, JsonElement> collections)
+    {
+        if (element.ValueKind != JsonValueKind.Object) return;
+        foreach (var property in element.EnumerateObject())
+        {
+            var path = prefix.Length == 0 ? property.Name : prefix + "." + property.Name;
+            if (property.Value.ValueKind == JsonValueKind.Array)
+            {
+                if (property.Value.GetArrayLength() > 0 &&
+                    property.Value.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.Object))
+                    collections[path] = property.Value;
+            }
+            else if (property.Value.ValueKind == JsonValueKind.Object)
+            {
+                CollectResultArrays(property.Value, path, collections);
+            }
+        }
+    }
+
+    private void DisplaySelectedCollection()
+    {
+        var path = _collectionSelector.SelectedValue as string;
+        if (string.IsNullOrWhiteSpace(path) || !_resultCollections.TryGetValue(path, out var rows)) return;
         var objects = rows.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).ToList();
         var columns = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var item in objects) CollectColumns(item, "", columns);
@@ -356,26 +405,14 @@ public sealed class MainForm : Form
             var row = resultTable.NewRow();
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
             Flatten(item, "", values);
-            foreach (var pair in values) if (resultTable.Columns.Contains(pair.Key)) row[pair.Key] = pair.Value;
+            foreach (var pair in values)
+                if (resultTable.Columns.Contains(pair.Key)) row[pair.Key] = pair.Value;
             resultTable.Rows.Add(row);
         }
         _grid.DataSource = resultTable;
         ApplyGridFilter();
         UpdateRowCount();
         UpdateSourceButton();
-    }
-
-    private static bool TryFindArray(JsonElement element, string name, out JsonElement found)
-    {
-        if (element.ValueKind == JsonValueKind.Object)
-            foreach (var property in element.EnumerateObject())
-            {
-                if (property.NameEquals(name) && property.Value.ValueKind == JsonValueKind.Array) { found = property.Value; return true; }
-                if (TryFindArray(property.Value, name, out found)) return true;
-            }
-        else if (element.ValueKind == JsonValueKind.Array)
-            foreach (var child in element.EnumerateArray()) if (TryFindArray(child, name, out found)) return true;
-        found = default; return false;
     }
 
     private static void CollectColumns(JsonElement element, string prefix, SortedSet<string> columns)
