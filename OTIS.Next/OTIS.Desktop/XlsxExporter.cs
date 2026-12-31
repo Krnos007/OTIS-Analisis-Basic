@@ -120,8 +120,8 @@ public static class XlsxExporter
     private static string SanitizeSheetName(string? value, HashSet<string> used)
     {
         var name = string.IsNullOrWhiteSpace(value) ? "Resultados" : value.Trim();
-        foreach (var invalid in new[] { ':', '\\\\', '/', '?', '*', '[', ']' }) name = name.Replace(invalid, '_');
-        name = name.Trim('\\'', ' ');
+        foreach (var invalid in new[] { ':', '\\', '/', '?', '*', '[', ']' }) name = name.Replace(invalid, '_');
+        name = name.Trim('\'', ' ');
         if (name.Length == 0) name = "Resultados";
         if (name.Length > 31) name = name[..31];
         var root = name; var suffix = 2;
