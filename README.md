@@ -4,9 +4,9 @@
 
 ## Estado real de esta base
 
-Este repositorio parte de la entrega C# Port 10 y añade configuración inicial de GitHub Actions. Incluye el motor C#, una aplicación WinForms inicial, una CLI, la base histórica Python/VBA, documentación y pruebas de referencia.
+El repositorio contiene el motor analítico C#, una aplicación WinForms, una CLI, la base histórica Python/VBA, documentación y pruebas de referencia. GitHub Actions valida automáticamente el código en Windows: pruebas Python, compilación .NET 10, pruebas de humo C# y publicación autocontenida `win-x64`. La última ejecución aprobada está vinculada al commit `e16ea60f79853b22da8b0a5c213290f2662308cf`.
 
-**No es todavía el producto final instalable.** En esta base aún no se incluye un complemento Excel-DNA implementado ni un instalador MSI/EXE terminado. La navegación y automatización con Excel deben verificarse en Windows con Excel de escritorio. La compilación C# tampoco estaba certificada antes de la primera ejecución de GitHub Actions.
+**Estado:** ya existe una compilación Windows autocontenida y reproducible, con lectura CSV/XLSX y pruebas de motor automatizadas. Todavía no es el producto final instalable: falta validar la interfaz en equipos Windows reales, completar pruebas de formatos y operaciones, y desarrollar el complemento Excel-DNA y el instalador. La automatización COM de navegación a Excel requiere validación con Excel de escritorio.
 
 ## Contenido
 
@@ -25,16 +25,17 @@ Este repositorio parte de la entrega C# Port 10 y añade configuración inicial 
 - Python 3.10+ para las pruebas del motor de referencia.
 - Excel de escritorio Windows únicamente para validar la futura integración y la navegación real en Excel.
 
-## Compilar en GitHub
+## Compilación automática en GitHub
 
-1. Crear un repositorio **privado** llamado `OTIS-Analisis-Basic`.
-2. Descomprimir este paquete.
-3. Subir **el contenido interior de la carpeta `OTIS_Analisis_Basic`** a la raíz del repositorio (incluida la carpeta oculta `.github`). No subir el ZIP dentro del repositorio como único archivo.
-4. En GitHub, abrir **Actions** y habilitar los workflows si GitHub lo solicita.
-5. Hacer un commit/push a `main` o `master`, o ejecutar manualmente `OTIS Windows CI`.
-6. Revisar ambos trabajos. Si terminan correctamente, abrir la ejecución y descargar el artefacto `OTIS-win-x64`.
+El repositorio ya está conectado al flujo de CI. No es necesario subir ZIPs ni iniciar manualmente cada compilación:
 
-La primera compilación restaura el SDK y los componentes de compilación en el runner de GitHub, por lo que requiere Internet en GitHub Actions. Los ejecutables publicados son autocontenidos y el procesamiento local está diseñado para funcionar sin Internet.
+1. Cada cambio guardado en la rama `main` dispara GitHub Actions automáticamente.
+2. El flujo ejecuta las pruebas Python, compila la solución .NET 10, ejecuta las pruebas de humo C# y publica el ejecutable Desktop para Windows x64.
+3. Si todo termina correctamente, se genera el artefacto `OTIS-Windows-x64` en la ejecución correspondiente.
+
+La compilación requiere Internet únicamente en el runner de GitHub para instalar el SDK y preparar el entorno. El ejecutable publicado es autocontenido; el procesamiento de archivos está diseñado para ser local y offline.
+
+[Consultar las compilaciones y descargar el artefacto](https://github.com/Krnos007/OTIS-Analisis-Basic/actions).
 
 ## Compilar manualmente en Windows
 
@@ -55,8 +56,8 @@ python -m pytest -q
 
 ## Próximas fases obligatorias
 
-1. Conseguir una compilación C# limpia en el workflow Windows y corregir los errores que aparezcan.
-2. Añadir pruebas unitarias C# y fixtures CSV/XLSX.
+1. Ampliar las pruebas C# y fixtures reales para CSV/XLSX, fechas, codificaciones, archivos grandes y operaciones analíticas.
+2. Validar la interfaz WinForms y el comportamiento completo en Windows 10/11.
 3. Implementar el complemento Excel-DNA (XLL), cinta OTIS y panel de tareas, compartiendo `OTIS.Engine`.
 4. Verificar apertura, lectura y escritura de libros reales en Excel 32/64 bits según la matriz de soporte elegida.
 5. Preparar instalador offline y pruebas de instalación/desinstalación.
