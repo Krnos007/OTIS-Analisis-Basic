@@ -11,6 +11,15 @@ var root = Path.Combine(Path.GetTempPath(), "otis-smoke-" + Guid.NewGuid().ToStr
 Directory.CreateDirectory(root);
 try
 {
+    var parsedPaths = MultiValueInput.Parse("C:\\datos\\CDR, diciembre.csv\\nC:\\datos\\CDR; enero.csv\\nC:\\datos\\normal.csv", paths: true);
+    Check(parsedPaths.Length == 3 &&
+          parsedPaths[0] == "C:\\datos\\CDR, diciembre.csv" &&
+          parsedPaths[1] == "C:\\datos\\CDR; enero.csv",
+          "Interfaz: preservar comas y punto y coma dentro de rutas de Windows");
+    var parsedNumbers = MultiValueInput.Parse("A, B; C\\nD");
+    Check(parsedNumbers.SequenceEqual(new[] { "A", "B", "C", "D" }),
+          "Interfaz: conservar separadores para listas de números y campos");
+
     // Validación de opciones: impedir parámetros incompletos o fuera de límites antes de leer archivos.
     OperationOptionsValidator.Validate("global_search", Options("""{"query":"555","limit":10000}"""));
     Check(true, "Opciones: búsqueda con límite máximo válido");

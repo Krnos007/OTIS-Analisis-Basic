@@ -257,8 +257,7 @@ public sealed class MainForm : Form
             }
             else if (key is "selected_numbers" or "subject_numbers" or "paths" or "fields")
             {
-                var items = text.Split(new[] { '\r', '\n', ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Where(item => item.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+                var items = MultiValueInput.Parse(text, paths: key == "paths");
                 if (items.Length > 0) values[key] = items;
                 if (key == "paths" && items.Length > 99)
                     throw new ArgumentException("Puede añadir hasta 99 archivos adicionales.");
