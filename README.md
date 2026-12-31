@@ -6,11 +6,11 @@ Repositorio de desarrollo: https://github.com/Krnos007/OTIS-Analisis-Basic
 
 ## Estado de la versión
 
-La ejecución de GitHub Actions **53028494279** terminó correctamente. Validó las pruebas Python, la compilación de .NET 10, las pruebas de humo C#, la publicación autónoma de escritorio, el empaquetado del complemento Excel, la preparación de los runtimes y la creación y prueba silenciosa del instalador.
+Última validación continua: **CI90**, commit `c25e972`, terminada correctamente. Validó pruebas Python, compilación de la solución .NET 10 y pruebas de humo C# del motor.
 
-El artefacto generado se llama `OTIS-Installer-Windows-x64` y contiene `Instalar_OTIS.exe`. El instalador instala OTIS Desktop y ofrece instalar opcionalmente el complemento de Excel.
+CI90 **no generó el instalador**: la publicación y el empaquetado se ejecutan únicamente mediante lanzamiento manual del workflow o una etiqueta de versión. El flujo contiene pasos para publicar Desktop autónomo, empaquetar XLL x86/x64, incluir los runtimes oficiales y probar instalación/desinstalación. La prueba de instalación con conexiones salientes bloqueadas está incorporada, pero todavía no se ha ejecutado en una compilación de distribución.
 
-**Alcance de validación:** CI confirma compilación y pruebas automatizadas, así como instalación/desinstalación silenciosas. No equivale a una validación manual de todas las operaciones con archivos reales ni a confirmar la carga del complemento dentro de Excel de escritorio. Esas pruebas de aceptación siguen siendo necesarias.
+No se declara todavía una versión final. La carga real del complemento en Excel x86/x64, la validación de libros de referencia y la prueba de instalación sin Internet siguen siendo criterios de aceptación pendientes.
 
 ## Componentes
 
