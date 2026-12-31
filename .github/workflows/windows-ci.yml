@@ -85,6 +85,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publicar aplicación Desktop autónoma
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           $desktop = Get-ChildItem -Path . -Recurse -Filter OTIS.Desktop.csproj |
@@ -103,6 +104,7 @@ jobs:
           Copy-Item "artifacts/OTIS-Desktop-win-x64/OTIS.Desktop.exe" "artifacts/OTIS-Complete/Desktop/OTIS.Desktop.exe"
 
       - name: Verificar y empaquetar complemento Excel x64
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           $addinProject = "OTIS.Next/OTIS.ExcelAddIn/OTIS.ExcelAddIn.csproj"
@@ -129,6 +131,7 @@ jobs:
           }
 
       - name: Descargar .NET 10 Desktop Runtime para instalación offline
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           $metadata = Invoke-RestMethod "https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json"
@@ -150,12 +153,14 @@ jobs:
           }
 
       - name: Instalar compilador Inno Setup
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           choco install innosetup --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Crear instalador único OTIS
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
@@ -173,6 +178,7 @@ jobs:
           if ($size -lt 10000000) { throw "El instalador generado parece incompleto ($size bytes)." }
 
       - name: Probar instalación y desinstalación silenciosa
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           $installer = (Resolve-Path "artifacts/installer/Instalar_OTIS.exe").Path
@@ -210,7 +216,7 @@ jobs:
           }
 
       - name: Guardar instalador OTIS
-        if: success()
+        if: success() && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
         uses: actions/upload-artifact@v4
         with:
           name: OTIS-Installer-Windows-x64
