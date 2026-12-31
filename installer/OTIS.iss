@@ -4,7 +4,7 @@
 #endif
 
 [Setup]
-AppId={{8D4A6B7C-2F19-4A63-9D51-OTIS20261231}
+AppId={{8D4A6B7C-2F19-4A63-9D51-8A4E2D7C1B60}}
 AppName={#MyAppName}
 AppVersion={#AppVersion}
 AppPublisher=OTIS
@@ -13,7 +13,6 @@ DefaultGroupName=OTIS Análisis Basic
 DisableProgramGroupPage=yes
 OutputDir=..\artifacts\installer
 OutputBaseFilename=Instalar_OTIS
-SetupIconFile=
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -76,7 +75,7 @@ end;
 
 function GetExcelVersion: string;
 var
-  Versions: array of string;
+  Versions: array[0..3] of string;
   I: Integer;
   Key: string;
 begin
@@ -146,6 +145,7 @@ var
   XllPath: string;
   ValueName: string;
   Version: string;
+  BitnessText: string;
 begin
   Version := GetExcelVersion;
   Key := 'Software\Microsoft\Office\' + Version + '\Excel\Options';
@@ -164,7 +164,10 @@ begin
   if not RegWriteStringValue(HKCU, Key, ValueName, '"' + XllPath + '"') then
     MsgBox('OTIS se instaló, pero Windows no permitió registrar el complemento automáticamente. Puedes activarlo desde Excel > Archivo > Opciones > Complementos > Ir > Examinar.', mbError, MB_OK)
   else
-    MsgBox('El complemento OTIS quedó instalado y registrado para Excel de ' + IIf(ExcelArchCombo.ItemIndex = 1, '32', '64') + ' bits. Cierra y vuelve a abrir Excel para cargarlo.', mbInformation, MB_OK);
+  begin
+    if ExcelArchCombo.ItemIndex = 1 then BitnessText := '32' else BitnessText := '64';
+    MsgBox('El complemento OTIS quedó instalado y registrado para Excel de ' + BitnessText + ' bits. Cierra y vuelve a abrir Excel para cargarlo.', mbInformation, MB_OK);
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -185,9 +188,12 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
-    Versions := ['16.0', '15.0', '14.0', '12.0'];
+    Versions[0] := '16.0';
+    Versions[1] := '15.0';
+    Versions[2] := '14.0';
+    Versions[3] := '12.0';
     XllMarker := Lowercase('OTIS.ExcelAddIn');
-    for I := 0 to GetArrayLength(Versions) - 1 do
+    for I := 0 to 3 do
     begin
       Key := 'Software\Microsoft\Office\' + Versions[I] + '\Excel\Options';
       for J := 0 to 99 do
