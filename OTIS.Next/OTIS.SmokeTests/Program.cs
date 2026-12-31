@@ -53,6 +53,14 @@ try
     Check(ribbonDocument.Descendants(ribbonNs + "tab").Any(x => (string?)x.Attribute("label") == "OTIS"), "Excel-DNA: pestaña Ribbon OTIS");
     Check(ribbonDocument.Descendants(ribbonNs + "button").Count() == 3, "Excel-DNA: tres botones de la pestaña OTIS");
     Check(ribbonDocument.Descendants(ribbonNs + "button").Any(x => (string?)x.Attribute("onAction") == "OnAnalyzeActiveWorkbook"), "Excel-DNA: acción para analizar el libro activo");
+    Check(OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.xlsx"), "Excel-DNA: admitir libros XLSX");
+    Check(OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.xlsm"), "Excel-DNA: admitir libros XLSM");
+    Check(OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\datos.csv"), "Excel-DNA: admitir archivos CSV desde Excel");
+    Check(OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\DATOS.CSV"), "Excel-DNA: admitir extensión CSV sin distinguir mayúsculas");
+    Check(!OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.xls") &&
+          !OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.xlsb") &&
+          !OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.txt"),
+          "Excel-DNA: rechazar formatos no admitidos");
 
     var summary = JsonSerializer.SerializeToElement(Operations.Execute("summary_cdr", csv, null, null));
     Check(summary.GetProperty("valid_communications").GetInt32() == 2, "CDR: comunicaciones válidas");
