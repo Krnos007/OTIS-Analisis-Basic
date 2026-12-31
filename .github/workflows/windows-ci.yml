@@ -78,6 +78,12 @@ jobs:
             }
           }
 
+      - name: Pruebas de humo C# del motor
+        shell: pwsh
+        run: |
+          dotnet run --project OTIS.Next/OTIS.SmokeTests/OTIS.SmokeTests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Publicar aplicación Desktop autónoma
         shell: pwsh
         run: |
