@@ -48,6 +48,7 @@ try
     Check(excelRecords[0].SourceSheet == "Datos", "XLSX: conservar nombre de hoja");
     Check(excelRecords[0].SourceRow == 8, "XLSX: conservar número real de fila");
     Check(excelRecords[0].Normalized.GetValueOrDefault("origin") == "+12025550100", "XLSX: leer cadenas compartidas y normalizar encabezados");
+    Check(excelRecords[0].Normalized.GetValueOrDefault("date") == "2026-12-30", "XLSX: convertir fechas serializadas según el estilo de celda");
     Check(Path.GetFullPath(xlsx) == excelRecords[0].SourceFile, "XLSX: ruta absoluta de procedencia");
 
     var missingSheetThrown = false;
@@ -82,18 +83,25 @@ static void CreateMinimalXlsx(string path)
     AddXml(archive, "xl/sharedStrings.xml",
         """
         <?xml version="1.0" encoding="UTF-8"?>
-        <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="4" uniqueCount="4">
-          <si><t>Origen</t></si><si><t>Destino</t></si>
+        <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="5" uniqueCount="5">
+          <si><t>Origen</t></si><si><t>Destino</t></si><si><t>Fecha</t></si>
           <si><t>+12025550100</t></si><si><t>+12025550199</t></si>
         </sst>
+        """);
+    AddXml(archive, "xl/styles.xml",
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+          <cellXfs count="2"><xf numFmtId="0" xfId="0"/><xf numFmtId="14" xfId="0" applyNumberFormat="1"/></cellXfs>
+        </styleSheet>
         """);
     AddXml(archive, "xl/worksheets/sheet1.xml",
         """
         <?xml version="1.0" encoding="UTF-8"?>
         <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
           <sheetData>
-            <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>
-            <row r="8"><c r="A8" t="s"><v>2</v></c><c r="B8" t="s"><v>3</v></c></row>
+            <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>
+            <row r="8"><c r="A8" t="s"><v>3</v></c><c r="B8" t="s"><v>4</v></c><c r="C8" s="1"><v>46386</v></c></row>
           </sheetData>
         </worksheet>
         """);
