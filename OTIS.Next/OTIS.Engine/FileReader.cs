@@ -47,7 +47,7 @@ public static class FileReader
             {
                 if (!int.TryParse(marker, out sourceRow) || sourceRow < 1) throw new InvalidDataException($"Número de fila Excel inválido en {RowMarker}.");
             }
-            result.Add(new SourceRecord(values, full, null, sourceRow, dataHeaders, HeaderMap.Normalize(dataHeaders, values)));
+            result.Add(new SourceRecord(values, path, null, sourceRow, dataHeaders, HeaderMap.Normalize(dataHeaders, values)));
         }
         return result;
     }
@@ -162,7 +162,7 @@ public static class FileReader
             var type = (string?)cell.Attribute("t");
             string? value = type == "inlineStr" ? string.Concat(cell.Descendants(ns + "t").Select(t => (string?)t ?? "")) : (string?)cell.Element(ns + "v");
             if (type == "s" && int.TryParse(value, out var index) && index >= 0 && index < shared.Count) value = shared[index];
-            result[reference.Replace(RegexNonLetters(), "")] = value;
+            result[RegexNonLetters().Replace(reference, "")] = value;
         }
         return result;
     }
