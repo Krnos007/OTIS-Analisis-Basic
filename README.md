@@ -6,9 +6,11 @@ Repositorio de desarrollo: https://github.com/Krnos007/OTIS-Analisis-Basic
 
 ## Estado de la versión
 
-Última validación continua confirmada: **CI97**, commit `1ea8d17`, terminada correctamente. Validó las pruebas y la comprobación de arquitecturas PE para Desktop x64 y los complementos Excel x64/x86.
+Última validación continua confirmada: **CI99**, commit `99023ab`, terminada correctamente el 31 de diciembre de 2026. Pasaron las pruebas Python, la restauración y compilación .NET, las pruebas de humo C# y la publicación del Desktop portátil.
 
-Las ejecuciones normales de CI ahora también publican y conservan durante 14 días un artefacto portátil `OTIS.Desktop.exe` x64 autónomo para pruebas tempranas. El instalador completo sigue generándose únicamente mediante lanzamiento manual del workflow o una etiqueta de versión. El flujo contiene pasos para publicar Desktop autónomo, empaquetar XLL x86/x64, incluir los runtimes oficiales y probar instalación/desinstalación. La prueba de instalación con conexiones salientes bloqueadas está incorporada, pero todavía no se ha ejecutado en una compilación de distribución.
+La ejecución CI99 publicó el artefacto `OTIS-Desktop-portable-win-x64`: un `OTIS.Desktop.exe` x64 autocontenido de aproximadamente 51,7 MB. Se descargó y verificó su cabecera como ejecutable PE32+ x86-64. El artefacto de GitHub se conserva durante 14 días; cada ejecución normal de CI genera uno nuevo.
+
+El instalador completo sigue generándose únicamente mediante lanzamiento manual del workflow o una etiqueta de versión. El flujo contiene pasos para publicar Desktop autónomo, empaquetar XLL x86/x64, incluir los runtimes oficiales y probar instalación/desinstalación. La prueba de instalación con conexiones salientes bloqueadas está incorporada, pero todavía no se ha ejecutado en una compilación de distribución.
 
 No se declara todavía una versión final. La carga real del complemento en Excel x86/x64, la validación de libros de referencia y la prueba de instalación sin Internet siguen siendo criterios de aceptación pendientes.
 
@@ -88,6 +90,7 @@ Esta primera fase no ejecuta todavía todas las operaciones analíticas dentro d
 - Desktop se instala como componente principal.
 - El complemento Excel es opcional; el instalador selecciona el XLL adecuado para Excel x86 o x64.
 - Cuando se instala el complemento, el paquete incluye el runtime .NET 10 Desktop correspondiente para evitar depender de una descarga durante la instalación.
+- El ejecutable portátil de Desktop se publica como single-file autocontenido x64; no requiere instalar Python ni .NET por separado.
 - El programa y el análisis de archivos funcionan localmente. La conexión a GitHub se utiliza para alojar el código y construir los instaladores, no para procesar los libros del usuario.
 
 La aplicación no debe incorporar telemetría, activación remota, servicios cloud ni transmisión de los datos analizados.
