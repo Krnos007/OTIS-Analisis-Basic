@@ -10,7 +10,10 @@ public sealed class MainForm : Form
     private readonly TextBox _file = new() { Dock = DockStyle.Fill, ReadOnly = true };
     private readonly TextBox _sheet = new() { Width = 180, PlaceholderText = "Nombre de hoja (opcional)" };
     private readonly ComboBox _operation = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
-    private readonly TextBox _options = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Font = new Font("Consolas", 9), Text = "{}" };
+    private readonly TextBox _options = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Font = new Font("Consolas", 9), Text = "{}", Visible = false };
+    private readonly FlowLayoutPanel _parameterPanel = new() { Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true, Padding = new Padding(4) };
+    private readonly CheckBox _advancedMode = new() { Text = "Editar parámetros JSON (avanzado)", AutoSize = true };
+    private readonly Dictionary<string, Control> _parameterFields = new(StringComparer.Ordinal);
     private readonly TextBox _output = new() { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill, Font = new Font("Consolas", 9) };
     private readonly DataGridView _grid = new() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect };
     private readonly TextBox _filter = new() { Dock = DockStyle.Fill, PlaceholderText = "Filtrar resultados…" };
@@ -45,6 +48,13 @@ public sealed class MainForm : Form
         _operation.DataSource = OperationsList.ToList();
         _operation.DisplayMember = "Label";
         _operation.ValueMember = "Name";
+        _operation.SelectedIndexChanged += (_, _) => BuildParameterControls();
+        _advancedMode.CheckedChanged += (_, _) =>
+        {
+            _options.Visible = _advancedMode.Checked;
+            _parameterPanel.Visible = !_advancedMode.Checked;
+        };
+        BuildParameterControls();
         _run.Click += async (_, _) => await RunAnalysisAsync();
         _save.Click += (_, _) => SaveResult();
         _exportExcel.Click += (_, _) => ExportTable();
@@ -95,13 +105,18 @@ public sealed class MainForm : Form
         source.Controls.Add(_sheet, 2, 0);
         root.Controls.Add(source, 0, 1);
 
-        var config = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(0, 8, 0, 8) };
-        config.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize)); config.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        config.RowStyles.Add(new RowStyle(SizeType.AutoSize)); config.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        config.Controls.Add(new Label { Text = "Operación", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 5, 12, 0) }, 0, 0);
-        config.Controls.Add(_operation, 1, 0);
-        config.Controls.Add(new Label { Text = "Parámetros JSON", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 8, 12, 0) }, 0, 1);
-        config.Controls.Add(_options, 1, 1);
+        var config = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(0, 8, 0, 8) };
+        config.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        config.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        config.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var operationRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false };
+        operationRow.Controls.Add(new Label { Text = "Operación", AutoSize = true, Padding = new Padding(0, 7, 8, 0) });
+        operationRow.Controls.Add(_operation);
+        operationRow.Controls.Add(_advancedMode);
+        config.Controls.Add(operationRow, 0, 0);
+        config.Controls.Add(_parameterPanel, 0, 1);
+        config.Controls.Add(_options, 0, 1);
+        config.Controls.Add(new Label { Text = "Los parámetros se muestran según la operación. El modo JSON queda disponible para ajustes avanzados.", AutoSize = true, ForeColor = SystemColors.GrayText }, 0, 2);
         root.Controls.Add(config, 0, 2);
 
         var resultPanel = new GroupBox { Text = "Resultados: tabla filtrable y detalle JSON", Dock = DockStyle.Fill, Padding = new Padding(8) };
@@ -124,6 +139,122 @@ public sealed class MainForm : Form
         root.Controls.Add(footer, 0, 4);
     }
 
+    private void BuildParameterControls()
+    {
+        _parameterFields.Clear();
+        _parameterPanel.Controls.Clear();
+        var operation = _operation.SelectedValue as string ?? "read_records";
+        switch (operation)
+        {
+            case "summary_cdr":
+            case "summary_sms":
+            case "summary_locations":
+                AddTextOption("subject_number", "Número de interés (opcional)", "");
+                break;
+            case "compare_locations":
+                AddTextOption("number_a", "Primer número", "");
+                AddTextOption("number_b", "Segundo número", "");
+                AddTextOption("window_minutes", "Ventana de tiempo (min)", "60");
+                break;
+            case "separate_communications":
+                AddMultiOption("selected_numbers", "Números a separar (uno por línea)", "");
+                break;
+            case "common_contacts":
+                AddMultiOption("subject_numbers", "Números de interés (uno por línea)", "");
+                break;
+            case "relationship_graph":
+                AddMultiOption("subject_numbers", "Números iniciales (uno por línea)", "");
+                AddTextOption("max_levels", "Niveles máximos", "3");
+                AddTextOption("max_routes", "Rutas máximas", "5000");
+                AddTextOption("max_edge_visits", "Visitas máximas de aristas", "200000");
+                break;
+            case "global_search":
+                AddTextOption("query", "Texto que se buscará", "", true);
+                AddTextOption("limit", "Máximo de resultados (1–10000)", "1000");
+                break;
+            case "compare_files":
+                AddTextOption("second_path", "Ruta del segundo archivo", "", true);
+                AddTextOption("first_sheet", "Hoja del primer archivo (opcional)", "");
+                AddTextOption("second_sheet", "Hoja del segundo archivo (opcional)", "");
+                break;
+            case "merge_files":
+                AddMultiOption("paths", "Archivos adicionales (una ruta por línea; máximo 99)", "");
+                break;
+            case "normalize_phones":
+                AddTextOption("national_country", "País para números nacionales (ISO, opcional)", "");
+                AddMultiOption("fields", "Campos telefónicos (uno por línea)", "origin\ndestination\nnumber");
+                AddCheckOption("assume_national", "Interpretar números sin prefijo como nacionales", false);
+                break;
+        }
+        if (_parameterPanel.Controls.Count == 0)
+            _parameterPanel.Controls.Add(new Label { Text = "Esta operación no requiere parámetros adicionales.", AutoSize = true, ForeColor = SystemColors.GrayText, Padding = new Padding(4, 8, 4, 4) });
+    }
+
+    private void AddTextOption(string key, string label, string value, bool required = false)
+    {
+        var group = new Panel { Width = 250, Height = 58, Margin = new Padding(4) };
+        group.Controls.Add(new Label { Text = required ? label + " *" : label, AutoSize = true, Dock = DockStyle.Top });
+        var input = new TextBox { Text = value, Dock = DockStyle.Bottom };
+        group.Controls.Add(input);
+        _parameterFields[key] = input;
+        _parameterPanel.Controls.Add(group);
+    }
+
+    private void AddMultiOption(string key, string label, string value)
+    {
+        var group = new Panel { Width = 250, Height = 100, Margin = new Padding(4) };
+        group.Controls.Add(new Label { Text = label, AutoSize = true, Dock = DockStyle.Top });
+        var input = new TextBox { Text = value, Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill };
+        group.Controls.Add(input);
+        _parameterFields[key] = input;
+        _parameterPanel.Controls.Add(group);
+    }
+
+    private void AddCheckOption(string key, string label, bool value)
+    {
+        var input = new CheckBox { Text = label, Checked = value, AutoSize = true, Margin = new Padding(8, 12, 8, 8) };
+        _parameterFields[key] = input;
+        _parameterPanel.Controls.Add(input);
+    }
+
+    private Dictionary<string, JsonElement> BuildOptionsFromForm()
+    {
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (key, control) in _parameterFields)
+        {
+            if (control is CheckBox check)
+            {
+                values[key] = check.Checked;
+                continue;
+            }
+            var text = control is TextBox box ? box.Text.Trim() : "";
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                if (key is "query" or "second_path")
+                    throw new ArgumentException($"El campo «{key}» es obligatorio.");
+                continue;
+            }
+            if (key is "window_minutes" or "max_levels" or "max_routes" or "max_edge_visits" or "limit")
+            {
+                if (!int.TryParse(text, out var number) || number < 1)
+                    throw new FormatException($"«{key}» debe ser un número entero positivo.");
+                if (key == "limit" && number > 10000)
+                    throw new ArgumentException("El límite de resultados no puede superar 10000.");
+                values[key] = number;
+            }
+            else if (key is "selected_numbers" or "subject_numbers" or "paths" or "fields")
+            {
+                var items = text.Split(new[] { '\\r', '\\n', ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Where(item => item.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+                if (items.Length > 0) values[key] = items;
+                if (key == "paths" && items.Length > 99)
+                    throw new ArgumentException("Puede añadir hasta 99 archivos adicionales.");
+            }
+            else values[key] = text;
+        }
+        return values.ToDictionary(pair => pair.Key, pair => JsonSerializer.SerializeToElement(pair.Value).Clone(), StringComparer.Ordinal);
+    }
+
     private void SelectFile()
     {
         using var dialog = new OpenFileDialog { Filter = "Archivos compatibles|*.csv;*.xlsx;*.xlsm|CSV|*.csv|Libros Excel|*.xlsx;*.xlsm", CheckFileExists = true };
@@ -140,13 +271,17 @@ public sealed class MainForm : Form
         Dictionary<string, JsonElement> options;
         try
         {
-            using var doc = JsonDocument.Parse(_options.Text);
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("Los parámetros deben ser un objeto JSON.");
-            options = doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal);
+            if (_advancedMode.Checked)
+            {
+                using var doc = JsonDocument.Parse(_options.Text);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("Los parámetros deben ser un objeto JSON.");
+                options = doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal);
+            }
+            else options = BuildOptionsFromForm();
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException)
         {
-            MessageBox.Show(this, $"Parámetros JSON inválidos: {ex.Message}", "OTIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, $"Parámetros no válidos: {ex.Message}", "OTIS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
