@@ -88,6 +88,38 @@ try
     catch (ArgumentException) { invalidRowsRejected = true; }
     Check(invalidRowsRejected, "XLSX exportado: rechazar filas con columnas inconsistentes");
 
+    var multiSheetPath = Path.Combine(root, "OTIS_libro_completo.xlsx");
+    XlsxExporter.ExportWorkbook(multiSheetPath,
+    [
+        new XlsxExporter.WorksheetData("Resumen", new[] { "Campo", "Valor" },
+            new IReadOnlyList<string>[] { new[] { "Operación", "summary_cdr" } }),
+        new XlsxExporter.WorksheetData("Resultados", new[] { "source_file", "source_sheet", "source_row" },
+            new IReadOnlyList<string>[] { new[] { csv, "", "2" } }),
+        new XlsxExporter.WorksheetData("Procedencia", new[] { "Archivo", "Hoja", "Fila" },
+            new IReadOnlyList<string>[] { new[] { csv, "", "2" } })
+    ]);
+    using (var multiArchive = ZipFile.OpenRead(multiSheetPath))
+    {
+        var workbookEntry = multiArchive.GetEntry("xl/workbook.xml")
+            ?? throw new InvalidDataException("No se encontró el manifiesto del libro.");
+        using var workbookStream = workbookEntry.Open();
+        var workbookXml = XDocument.Load(workbookStream);
+        XNamespace workbookNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var sheetNames = workbookXml.Descendants(workbookNs + "sheet").Select(x => (string?)x.Attribute("name")).ToArray();
+        Check(sheetNames.SequenceEqual(new[] { "Resumen", "Resultados", "Procedencia" }),
+            "XLSX exportado: tres hojas ordenadas de resumen, resultados y procedencia");
+        for (var index = 1; index <= 3; index++)
+        {
+            var entry = multiArchive.GetEntry($"xl/worksheets/sheet{index}.xml")
+                ?? throw new InvalidDataException($"No se encontró la hoja {index}.");
+            using var stream = entry.Open();
+            var xml = XDocument.Load(stream);
+            var pane = xml.Descendants(workbookNs + "pane").Single();
+            Check((string?)pane.Attribute("state") == "frozen", $"XLSX exportado: encabezado congelado en hoja {index}");
+            Check(xml.Root?.Element(workbookNs + "autoFilter") is not null, $"XLSX exportado: filtro disponible en hoja {index}");
+        }
+    }
+
     var xlsx = Path.Combine(root, "sample.xlsx");
     CreateMinimalXlsx(xlsx);
     var excelRecords = FileReader.Read(xlsx, "Datos");
