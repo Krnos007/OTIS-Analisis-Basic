@@ -116,6 +116,13 @@ jobs:
             throw "Excel-DNA compiló sin producir un XLL x64 empaquetado. Revisar salidas en $output."
           }
           Copy-Item $xll.FullName "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn.xll"
+          $xll32 = Get-ChildItem $output -Filter *.xll -Recurse |
+            Where-Object { $_.Name -match "packed" -and $_.Name -notmatch "64" } |
+            Select-Object -First 1
+          if ($null -ne $xll32) {
+            Copy-Item $xll32.FullName "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn-x86.xll"
+          }
+          Copy-Item "OTIS.Next/OTIS.ExcelAddIn/README.md" "artifacts/OTIS-Complete/ExcelAddIn/INSTRUCCIONES.txt"
           if (-not (Test-Path "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn.xll")) {
             throw "No se pudo copiar el complemento Excel-DNA."
           }
