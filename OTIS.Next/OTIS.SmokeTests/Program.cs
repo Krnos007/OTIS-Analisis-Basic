@@ -271,10 +271,10 @@ try
 
     var separatorProvenance = ProvenanceExtractor.Extract(new[]
     {
-        new KeyValuePair<string, string?>("source_file", "a\\u001fb"),
+        new KeyValuePair<string, string?>("source_file", "a\u001fb"),
         new KeyValuePair<string, string?>("source_sheet", "c"),
         new KeyValuePair<string, string?>("source_row", "1"),
-        new KeyValuePair<string, string?>("extra_sources", """[{"source_file":"a","source_sheet":"b\\u001fc","source_row":"1"}]""")
+        new KeyValuePair<string, string?>("extra_sources", """[{"source_file":"a","source_sheet":"b\u001fc","source_row":"1"}]""")
     });
     Check(separatorProvenance.Count == 2,
         "Procedencia: evitar colisiones de claves cuando los valores contienen separadores");
