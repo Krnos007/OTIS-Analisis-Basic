@@ -84,6 +84,26 @@ jobs:
           dotnet run --project OTIS.Next/OTIS.SmokeTests/OTIS.SmokeTests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Publicar Desktop portátil para validación en cada CI
+        if: github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $desktop = "OTIS.Next/OTIS.Desktop/OTIS.Desktop.csproj"
+          dotnet publish $desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/OTIS-Desktop-portable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "artifacts/OTIS-Desktop-portable/OTIS.Desktop.exe")) {
+            throw "La publicación portátil no generó OTIS.Desktop.exe."
+          }
+
+      - name: Guardar Desktop portátil
+        if: success() && github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: OTIS-Desktop-portable-win-x64
+          path: artifacts/OTIS-Desktop-portable/OTIS.Desktop.exe
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publicar aplicación Desktop autónoma
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
