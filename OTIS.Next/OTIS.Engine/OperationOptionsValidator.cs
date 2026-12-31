@@ -41,6 +41,18 @@ public static class OperationOptionsValidator
                 Range(options, "max_edge_visits", 200000, 1, 10000000);
                 break;
 
+            case "normalize_phones":
+                if (options.ContainsKey("fields"))
+                    _ = StringArray(options, "fields", required: false, maximum: 100);
+                var nationalCountry = OptionalString(options, "national_country");
+                var assumeNational = OptionalBoolean(options, "assume_national", false);
+                if (!string.IsNullOrWhiteSpace(nationalCountry) &&
+                    (nationalCountry.Length != 2 || !nationalCountry.All(char.IsAsciiLetter)))
+                    throw new ArgumentException("«national_country» debe ser un código ISO de país de dos letras (por ejemplo, CU o MX).");
+                if (assumeNational && string.IsNullOrWhiteSpace(nationalCountry))
+                    throw new ArgumentException("«national_country» es obligatorio cuando «assume_national» está activado.");
+                break;
+
             case "merge_files":
                 _ = StringArray(options, "paths", required: false, maximum: 99);
                 break;
@@ -83,6 +95,22 @@ public static class OperationOptionsValidator
         if (values.Count > maximum)
             throw new ArgumentException($"«{name}» admite como máximo {maximum} valores.");
         return values;
+    }
+
+    private static string? OptionalString(IReadOnlyDictionary<string, JsonElement> options, string name)
+    {
+        if (!options.TryGetValue(name, out var value)) return null;
+        if (value.ValueKind != JsonValueKind.String)
+            throw new ArgumentException($"«{name}» debe ser texto.");
+        return value.GetString()?.Trim();
+    }
+
+    private static bool OptionalBoolean(IReadOnlyDictionary<string, JsonElement> options, string name, bool fallback)
+    {
+        if (!options.TryGetValue(name, out var value)) return fallback;
+        if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new ArgumentException($"«{name}» debe ser verdadero o falso.");
+        return value.GetBoolean();
     }
 
     private static void Range(IReadOnlyDictionary<string, JsonElement> options, string name, int fallback, int minimum, int maximum)

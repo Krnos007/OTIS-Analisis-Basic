@@ -28,6 +28,15 @@ try
     CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("relationship_graph", Options("""{"subject_numbers":["A","B"],"max_levels":4}""")),
         "Opciones: grafo limita los niveles a tres");
 
+    OperationOptionsValidator.Validate("normalize_phones", Options("""{"national_country":"CU","assume_national":true,"fields":["origin","phone_extra"]}"""));
+    Check(true, "Opciones: normalización acepta país ISO y campos personalizados");
+    CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("normalize_phones", Options("""{"assume_national":true}""")),
+        "Opciones: exigir país al asumir formato nacional");
+    CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("normalize_phones", Options("""{"national_country":"US/CA"}""")),
+        "Opciones: rechazar códigos nacionales ambiguos");
+    CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("normalize_phones", Options("""{"assume_national":"yes"}""")),
+        "Opciones: asumir formato nacional requiere booleano");
+
     var csv = Path.Combine(root, "sample.csv");
     File.WriteAllText(csv,
         "Origen;Destino;Fecha;Duración\n" +
