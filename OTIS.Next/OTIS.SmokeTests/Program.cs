@@ -37,6 +37,15 @@ try
     Check(OtisFunctions.PhoneStatus("+1 202-555-0100") == "syntax_only", "Excel-DNA: función OTIS.ESTADOTELEFONO");
     Check(OtisFunctions.PhoneCountry("+1 202-555-0100") == "US/CA", "Excel-DNA: función OTIS.PAISDETELEFONO");
     Check(OtisFunctions.PhoneComparisonKey("+1 202-555-0100") == "12025550100", "Excel-DNA: función OTIS.CLAVEDECOMPARACION");
+    Check(OtisFunctions.Version() == "OTIS Excel Add-in 1.0.0", "Excel-DNA: función OTIS.VERSION");
+    Check(OtisFunctions.NormalizePhone("202-555-0100") == "2025550100", "Excel-DNA: conservar número nacional sin asignar país");
+    Check(OtisFunctions.PhoneStatus("202-555-0100") == "unassigned_national", "Excel-DNA: marcar número nacional sin contexto");
+    Check(OtisFunctions.PhoneCountry("202-555-0100") == string.Empty, "Excel-DNA: no inventar país para número nacional");
+    Check(OtisFunctions.NormalizePhone("") == string.Empty && OtisFunctions.PhoneStatus("") == "empty", "Excel-DNA: tratar teléfono vacío");
+    Check(OtisFunctions.PhoneStatus("+999123456") == "unknown_country_code", "Excel-DNA: identificar código internacional desconocido");
+    Check(OtisFunctions.PhoneCountry("+999123456") == string.Empty, "Excel-DNA: país vacío para código desconocido");
+    Check(OtisFunctions.PhoneStatus("+53 1234567") == "review", "Excel-DNA: marcar longitud cubana que requiere revisión");
+    Check(OtisFunctions.NormalizePhone("12A45") == string.Empty && OtisFunctions.PhoneStatus("12A45") == "ambiguous", "Excel-DNA: rechazar letras y extensiones ambiguas en funciones de hoja");
 
     var ribbonXml = new OtisRibbon().GetCustomUI("Microsoft.Excel.Workbook");
     var ribbonDocument = XDocument.Parse(ribbonXml);
