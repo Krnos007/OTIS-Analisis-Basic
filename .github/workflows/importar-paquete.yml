@@ -34,6 +34,12 @@ jobs:
             echo "El ZIP no contiene la carpeta esperada OTIS_Analisis_Basic."
             exit 1
           }
+
+          # El token de este workflow no tiene permiso para publicar otros
+          # archivos dentro de .github/workflows. Se conserva el workflow
+          # importador que ya existe en el repositorio.
+          rm -rf _otis_import/OTIS_Analisis_Basic/.github
+
           cp -a _otis_import/OTIS_Analisis_Basic/. .
           rm -rf _otis_import
           rm -f OTIS_GitHub_Inicial.zip
