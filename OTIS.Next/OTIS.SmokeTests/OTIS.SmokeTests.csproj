@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\OTIS.Engine\OTIS.Engine.csproj" />
+    <ProjectReference Include="..\OTIS.ExcelAddIn\OTIS.ExcelAddIn.csproj" />
   </ItemGroup>
 </Project>
