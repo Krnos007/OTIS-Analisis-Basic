@@ -1,55 +1,100 @@
-# OTIS Análisis Basic — repositorio de desarrollo
+# OTIS Análisis Basic
 
-**Objetivo:** producto Windows local/offline con una aplicación independiente y un complemento integrado en Excel, ambos sobre el mismo motor analítico C#. La distribución prevista es un único instalador Windows con instalación opcional del complemento Excel.
+Aplicación de análisis de registros y libros de datos para Windows, diseñada para trabajar **localmente y sin conexión**. La solución combina una aplicación de escritorio, un motor analítico compartido, una interfaz CLI y un complemento inicial para Microsoft Excel.
 
-## Estado real de esta base
+Repositorio de desarrollo: https://github.com/Krnos007/OTIS-Analisis-Basic
 
-El repositorio contiene el motor analítico C#, una aplicación WinForms, una CLI, la base histórica Python/VBA, documentación y pruebas de referencia. GitHub Actions valida automáticamente el código en Windows: pruebas Python, compilación .NET 10, pruebas de humo C# y publicación autocontenida `win-x64`. La última ejecución aprobada está vinculada al commit `e16ea60f79853b22da8b0a5c213290f2662308cf`.
+## Estado de la versión
 
-**Estado:** existe una compilación Windows autocontenida y reproducible, con lectura CSV/XLSX y pruebas automatizadas. Se incorporó un proyecto Excel-DNA inicial y un instalador Inno Setup que instala OTIS Desktop y ofrece el complemento Excel como componente opcional. El nuevo flujo CI debe confirmar la generación de los dos XLL (32/64 bits) y del instalador antes de considerar esta distribución validada. La interfaz, la carga real del complemento y la desinstalación aún requieren pruebas en Windows con Excel instalado.
+La ejecución de GitHub Actions **53028494279** terminó correctamente. Validó las pruebas Python, la compilación de .NET 10, las pruebas de humo C#, la publicación autónoma de escritorio, el empaquetado del complemento Excel, la preparación de los runtimes y la creación y prueba silenciosa del instalador.
 
-## Contenido
+El artefacto generado se llama `OTIS-Installer-Windows-x64` y contiene `Instalar_OTIS.exe`. El instalador instala OTIS Desktop y ofrece instalar opcionalmente el complemento de Excel.
 
-- `OTIS.Next/OTIS.Engine`: motor analítico C# compartido.
-- `OTIS.Next/OTIS.Desktop`: primera aplicación gráfica WinForms.
-- `OTIS.Next/OTIS.Cli`: interfaz de línea de comandos.
-- `OTIS.Next/OTIS.Next.sln`: solución .NET.
-- `Tests/`: pruebas Python del motor de referencia y contratos de integración.
-- `Excel/`: recursos históricos RibbonX/VBA; no constituyen todavía un complemento instalable certificado.
-- `.github/workflows/windows-ci.yml`: validación de referencia Python y compilación/publicación C# en Windows.
+**Alcance de validación:** CI confirma compilación y pruebas automatizadas, así como instalación/desinstalación silenciosas. No equivale a una validación manual de todas las operaciones con archivos reales ni a confirmar la carga del complemento dentro de Excel de escritorio. Esas pruebas de aceptación siguen siendo necesarias.
 
-## Requisitos para desarrollo local
+## Componentes
 
-- Windows 10/11 x64.
-- .NET 10 SDK para compilar C#.
-- Python 3.10+ para las pruebas del motor de referencia.
-- Excel de escritorio Windows únicamente para validar la futura integración y la navegación real en Excel.
+| Componente | Responsabilidad |
+|---|---|
+| `OTIS.Engine` | Lectura, normalización, validación y análisis de datos. Es el motor común. |
+| `OTIS.Desktop` | Aplicación gráfica Windows para abrir archivos, elegir operaciones, configurar parámetros, revisar resultados y exportar libros. |
+| `OTIS.Cli` | Interfaz de línea de comandos JSON-lines para automatización e integración. |
+| `OTIS.ExcelAddIn` | Complemento Excel-DNA inicial, con cinta OTIS y funciones de hoja de normalización/validación telefónica. |
+| `installer/OTIS.iss` | Instalador único de Windows con instalación opcional del complemento. |
+| `OTIS.SmokeTests` y `Tests/` | Pruebas automatizadas del motor, contratos, exportación y empaquetado. |
 
-## Instalador único de Windows
+## Operaciones del motor
 
-El proyecto `installer/OTIS.iss` define un instalador Inno Setup llamado `Instalar_OTIS.exe`. Instala siempre OTIS Desktop y presenta una casilla opcional para instalar y registrar el complemento de Excel. Si se selecciona, permite elegir Excel de 32 o 64 bits (la detección automática se usa como valor inicial), instala el XLL correspondiente y registra su carga para el usuario actual. El desinstalador elimina el registro de inicio del complemento y los archivos de OTIS.
+| Operación | Qué hace |
+|---|---|
+| `read_records` | Lee los registros del archivo/hoja seleccionados y devuelve sus datos y procedencia. |
+| `summary_cdr` | Resume registros de llamadas; puede limitarse a un número de interés. |
+| `summary_sms` | Resume registros de SMS; puede limitarse a un número de interés. |
+| `summary_locations` | Resume registros de ubicación; puede limitarse a un número de interés. |
+| `compare_locations` | Compara ubicaciones de dos números dentro de una ventana temporal configurable. |
+| `separate_communications` | Extrae/separa comunicaciones relacionadas con los números seleccionados. |
+| `common_contacts` | Busca contactos comunes entre los números indicados. |
+| `relationship_graph` | Analiza relaciones y rutas entre números, con límites configurables de niveles y recorrido. |
+| `global_search` | Busca texto en los registros y permite limitar campos y cantidad de resultados. |
+| `compare_files` | Compara los registros de dos archivos y permite seleccionar las hojas. |
+| `merge_files` | Une conjuntos de registros procedentes de hasta 100 archivos por ejecución. |
+| `deduplicate_exact` | Separa registros exactamente duplicados de los registros conservados. |
+| `normalize_phones` | Normaliza valores telefónicos en los campos configurados, con país opcional. |
+| `validate_records` | Ejecuta validaciones sobre los registros. |
 
-El instalador es x64 porque la aplicación Desktop se publica para Windows x64; puede instalar el XLL x86 si Microsoft Excel es de 32 bits. Cuando se selecciona el complemento, el paquete incluye los instaladores oficiales de .NET 10 Desktop Runtime para x86 y x64, verifica sus hashes y firmas en CI e instala localmente la arquitectura correspondiente. Así, el equipo de destino no necesita descargar .NET ni disponer de conexión a Internet durante la instalación.
+La aplicación de escritorio presenta parámetros específicos para las operaciones principales y conserva un modo avanzado JSON para opciones adicionales. La CLI permite automatizar el uso del mismo motor.
 
-## Complemento de Excel (primera fase)
+## Archivos admitidos y procedencia
 
-El proyecto `OTIS.Next/OTIS.ExcelAddIn`, basado en Excel-DNA 1.9.0, utiliza el mismo motor local `OTIS.Engine`. Expone funciones de hoja para normalización y validación sintáctica de teléfonos. La siguiente ampliación será el panel de análisis y la integración de operaciones completas dentro de Excel.
+- **CSV:** detección de separadores habituales (coma, punto y coma, tabulación y barra vertical); lectura UTF-8 y alternativa Windows-1252.
+- **XLSX y XLSM:** lectura de hojas y celdas, cadenas compartidas, valores y formatos de fecha habituales.
+- **XLS binario:** no está admitido por el lector actual.
 
-La compilación CI debe confirmar la generación de los XLL x86 y x64 y del instalador. La carga y desinstalación todavía requieren pruebas en equipos Windows con Excel de escritorio real.
+Los registros mantienen referencia al archivo, hoja y fila de origen cuando esa información existe. El motor procesa los archivos localmente y no necesita conexión a Internet.
 
-## Compilación automática en GitHub
+## Flujo de trabajo en Desktop
 
-El repositorio ya está conectado al flujo de CI. No es necesario subir ZIPs ni iniciar manualmente cada compilación:
+1. Seleccionar un archivo CSV, XLSX o XLSM.
+2. Elegir la hoja, cuando corresponda.
+3. Seleccionar la operación analítica.
+4. Completar los parámetros de la operación.
+5. Ejecutar el análisis y revisar la tabla de resultados.
+6. Aplicar filtros y exportar los resultados visibles a un libro nuevo.
 
-1. Cada cambio guardado en la rama `main` dispara GitHub Actions automáticamente.
-2. El flujo ejecuta las pruebas Python, compila la solución .NET 10, ejecuta las pruebas de humo C#, publica Desktop, compila los XLL de Excel para 32/64 bits y genera el instalador Inno Setup.
-3. Si todo termina correctamente, se genera el artefacto `OTIS-Installer-Windows-x64`, que contiene un único `Instalar_OTIS.exe`.
+### Exportación del libro OTIS
 
-La compilación requiere Internet únicamente en el runner de GitHub para instalar el SDK y preparar el entorno. El ejecutable publicado es autocontenido; el procesamiento de archivos está diseñado para ser local y offline.
+La exportación actual crea un XLSX nuevo con tres hojas:
 
-[Consultar las compilaciones y descargar el artefacto](https://github.com/Krnos007/OTIS-Analisis-Basic/actions).
+- **Resumen:** operación, archivo y hoja de entrada, fecha de exportación, cantidad de filas y estado del filtro.
+- **Resultados:** columnas visibles y filas visibles del resultado, respetando el filtro aplicado.
+- **Procedencia:** archivo, hoja y fila de origen de cada resultado.
 
-## Compilar manualmente en Windows
+Las hojas incluyen encabezado congelado y autofiltro. Los valores se exportan como texto para preservar identificadores y números telefónicos con ceros iniciales. El libro original no se modifica.
+
+## Complemento de Excel
+
+El instalador ofrece instalar el complemento como opción independiente. El complemento inicial incluye:
+
+- **Analizar libro activo:** abre OTIS Desktop con el libro y la hoja activos como entrada (el libro debe estar guardado).
+- **Abrir OTIS:** inicia la aplicación de escritorio.
+- **Acerca de OTIS:** muestra información del complemento.
+- Funciones de hoja para normalización y validación sintáctica de teléfonos.
+
+Esta primera fase no ejecuta todavía todas las operaciones analíticas dentro de Excel ni escribe resultados directamente en las hojas del libro. La carga, las fórmulas y el comportamiento deben validarse en Excel de escritorio real, tanto x86 como x64.
+
+## Instalación y ejecución offline
+
+- El instalador está dirigido a Windows x64.
+- Desktop se instala como componente principal.
+- El complemento Excel es opcional; el instalador selecciona el XLL adecuado para Excel x86 o x64.
+- Cuando se instala el complemento, el paquete incluye el runtime .NET 10 Desktop correspondiente para evitar depender de una descarga durante la instalación.
+- El programa y el análisis de archivos funcionan localmente. La conexión a GitHub se utiliza para alojar el código y construir los instaladores, no para procesar los libros del usuario.
+
+La aplicación no debe incorporar telemetría, activación remota, servicios cloud ni transmisión de los datos analizados.
+
+## Compilación y pruebas
+
+Requisitos de desarrollo: Windows 10/11 x64, .NET 10 SDK y Python 3.10 o posterior para las pruebas de referencia.
 
 Desde PowerShell, en `OTIS.Next`:
 
@@ -57,28 +102,24 @@ Desde PowerShell, en `OTIS.Next`:
 .\publicar_windows.ps1
 ```
 
-Los ejecutables publicados se guardan en `Dist/win-x64`. La solución usa .NET 10 y publica `win-x64`.
-
-Para ejecutar las pruebas Python desde la raíz:
+Desde la raíz del repositorio:
 
 ```powershell
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-## Próximas fases obligatorias
+Cada cambio en `main` dispara GitHub Actions. El flujo automatizado prueba Python, compila .NET, ejecuta pruebas de humo C#, publica Desktop, empaqueta el complemento y genera el instalador.
 
-1. Ampliar las pruebas C# y fixtures reales para CSV/XLSX, fechas, codificaciones, archivos grandes y operaciones analíticas.
-2. Validar la interfaz WinForms y el comportamiento completo en Windows 10/11.
-3. Ampliar el complemento Excel-DNA con cinta OTIS y panel de tareas, compartiendo `OTIS.Engine`.
-4. Validar instalación, carga, fórmulas, registro y desinstalación en Excel de 32 y 64 bits.
-5. Verificar apertura, lectura y escritura de libros reales y preservar los originales.
-6. Validar rendimiento, trazabilidad y experiencia de instalación en Windows 10/11.
+Compilaciones: https://github.com/Krnos007/OTIS-Analisis-Basic/actions
 
-## Privacidad y operación offline
+## Trabajo pendiente para una versión madura
 
-El diseño del motor es local. No se deben incorporar telemetría, servicios cloud, activación remota ni transmisión de los datos analizados. GitHub se utiliza para alojar el código y compilar artefactos; no para procesar los libros de trabajo del usuario. No subir datos reales, registros personales, archivos de investigación ni libros Excel sensibles al repositorio.
+1. Validar todas las operaciones con archivos CSV/XLSX/XLSM reales y variados, incluidos archivos grandes y fechas/codificaciones no habituales.
+2. Comprobar exhaustivamente la trazabilidad de archivo, hoja y fila en cada operación y en cada tipo de resultado.
+3. Abrir los libros exportados en Excel real y validar estructura, filtros, formatos y legibilidad.
+4. Probar el complemento instalado y cargado en Excel de escritorio x86 y x64.
+5. Completar pruebas de rendimiento, usabilidad, errores recuperables y compatibilidad Windows 10/11.
+6. Ampliar la integración del complemento para ejecutar más operaciones desde Excel sin modificar el libro original.
 
-## Documentación
-
-Consultar `OTIS.Next/README.md`, `OTIS.Next/Documentation/ESTADO_PORT_CSHARP.md` y los documentos de cada Port para conocer las capacidades y limitaciones de esta base.
+No considerar la versión como sustituto definitivo de la herramienta histórica hasta completar estas pruebas de aceptación.
