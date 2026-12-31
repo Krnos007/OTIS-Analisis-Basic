@@ -6,9 +6,9 @@ Repositorio de desarrollo: https://github.com/Krnos007/OTIS-Analisis-Basic
 
 ## Estado de la versión
 
-Última validación continua: **CI90**, commit `c25e972`, terminada correctamente. Validó pruebas Python, compilación de la solución .NET 10 y pruebas de humo C# del motor.
+Última validación continua confirmada: **CI97**, commit `1ea8d17`, terminada correctamente. Validó las pruebas y la comprobación de arquitecturas PE para Desktop x64 y los complementos Excel x64/x86.
 
-CI90 **no generó el instalador**: la publicación y el empaquetado se ejecutan únicamente mediante lanzamiento manual del workflow o una etiqueta de versión. El flujo contiene pasos para publicar Desktop autónomo, empaquetar XLL x86/x64, incluir los runtimes oficiales y probar instalación/desinstalación. La prueba de instalación con conexiones salientes bloqueadas está incorporada, pero todavía no se ha ejecutado en una compilación de distribución.
+Las ejecuciones normales de CI ahora también publican y conservan durante 14 días un artefacto portátil `OTIS.Desktop.exe` x64 autónomo para pruebas tempranas. El instalador completo sigue generándose únicamente mediante lanzamiento manual del workflow o una etiqueta de versión. El flujo contiene pasos para publicar Desktop autónomo, empaquetar XLL x86/x64, incluir los runtimes oficiales y probar instalación/desinstalación. La prueba de instalación con conexiones salientes bloqueadas está incorporada, pero todavía no se ha ejecutado en una compilación de distribución.
 
 No se declara todavía una versión final. La carga real del complemento en Excel x86/x64, la validación de libros de referencia y la prueba de instalación sin Internet siguen siendo criterios de aceptación pendientes.
 
@@ -109,7 +109,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Cada cambio en `main` dispara GitHub Actions. El flujo automatizado prueba Python, compila .NET, ejecuta pruebas de humo C#, publica Desktop, empaqueta el complemento y genera el instalador.
+Cada cambio en `main` dispara GitHub Actions. El flujo automatizado prueba Python, compila .NET y ejecuta pruebas de humo C#. También publica un Desktop portátil x64 como artefacto temporal. El empaquetado del complemento, los runtimes y el instalador completo se reservan para lanzamientos manuales o etiquetas de versión.
 
 Compilaciones: https://github.com/Krnos007/OTIS-Analisis-Basic/actions
 
