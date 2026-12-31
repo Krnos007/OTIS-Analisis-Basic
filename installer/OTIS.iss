@@ -4,7 +4,7 @@
 #endif
 
 [Setup]
-AppId={{8D4A6B7C-2F19-4A63-9D51-8A4E2D7C1B60}}
+AppId={{8D4A6B7C-2F19-4A63-9D51-8A4E2D7C1B60}
 AppName={#MyAppName}
 AppVersion={#AppVersion}
 AppPublisher=OTIS
