@@ -206,7 +206,7 @@ jobs:
 
             $registered = $false
             foreach ($version in @("16.0", "15.0", "14.0", "12.0")) {
-              $key = "HKCU:\Software\\Microsoft\\Office\\$version\\Excel\\Options"
+              $key = "HKCU:\Software\Microsoft\Office\$version\Excel\Options"
               if (Test-Path $key) {
                 $props = Get-ItemProperty -Path $key
                 foreach ($property in $props.PSObject.Properties) {
@@ -222,7 +222,7 @@ jobs:
             if ($remove.ExitCode -ne 0) { throw "La desinstalación silenciosa terminó con código $($remove.ExitCode)." }
 
             foreach ($version in @("16.0", "15.0", "14.0", "12.0")) {
-              $key = "HKCU:\Software\\Microsoft\\Office\\$version\\Excel\\Options"
+              $key = "HKCU:\Software\Microsoft\Office\$version\Excel\Options"
               if (Test-Path $key) {
                 $props = Get-ItemProperty -Path $key
                 foreach ($property in $props.PSObject.Properties) {
