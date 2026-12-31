@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -74,6 +75,12 @@ try
               "XLSX exportado: congelar la primera fila");
         Check((string?)exportedSheet.Root?.Element(sheetNs + "autoFilter")?.Attribute("ref") == "A1:B2",
               "XLSX exportado: autofiltro sobre toda la tabla");
+        var exportedColumns = exportedSheet.Root?.Element(sheetNs + "cols")?.Elements(sheetNs + "col").ToArray()
+            ?? throw new InvalidDataException("No se encontraron anchos de columnas.");
+        Check(exportedColumns.Length == 2 &&
+              exportedColumns.All(x => (string?)x.Attribute("customWidth") == "1") &&
+              double.Parse((string)exportedColumns[0].Attribute("width")!, CultureInfo.InvariantCulture) >= 10,
+              "XLSX exportado: anchos de columna calculados automáticamente");
         var exportedText = string.Concat(exportedSheet.Descendants(sheetNs + "t").Select(x => x.Value));
         Check(exportedText.Contains("texto con & y β", StringComparison.Ordinal),
               "XLSX exportado: sanear caracteres XML sin perder texto Unicode");
