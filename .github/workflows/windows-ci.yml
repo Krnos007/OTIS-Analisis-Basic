@@ -130,6 +130,29 @@ jobs:
             throw "Falta uno de los complementos Excel-DNA requeridos (x64/x86)."
           }
 
+          function Get-PeMachine([string]$path) {
+            $stream = [System.IO.File]::OpenRead($path)
+            try {
+              $reader = [System.IO.BinaryReader]::new($stream)
+              if ($reader.ReadUInt16() -ne 0x5A4D) { throw "El archivo no tiene firma MZ: $path" }
+              $stream.Position = 0x3C
+              $peOffset = $reader.ReadInt32()
+              if ($peOffset -lt 64 -or $peOffset -gt ($stream.Length - 6)) { throw "Cabecera PE inválida: $path" }
+              $stream.Position = $peOffset
+              if ($reader.ReadUInt32() -ne 0x00004550) { throw "Firma PE inválida: $path" }
+              return $reader.ReadUInt16()
+            }
+            finally { $stream.Dispose() }
+          }
+
+          $desktopMachine = Get-PeMachine "artifacts/OTIS-Complete/Desktop/OTIS.Desktop.exe"
+          $x64Machine = Get-PeMachine "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn.xll"
+          $x86Machine = Get-PeMachine "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn-x86.xll"
+          if ($desktopMachine -ne 0x8664) { throw "OTIS Desktop debe ser x64; PE machine detectada: 0x$($desktopMachine.ToString('X4'))." }
+          if ($x64Machine -ne 0x8664) { throw "El XLL x64 no es una imagen PE AMD64: 0x$($x64Machine.ToString('X4'))." }
+          if ($x86Machine -ne 0x014c) { throw "El XLL x86 no es una imagen PE I386: 0x$($x86Machine.ToString('X4'))." }
+          Write-Host "Arquitecturas verificadas: Desktop=x64, complemento Excel x64 y x86."
+
       - name: Descargar .NET 10 Desktop Runtime para instalación offline
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
