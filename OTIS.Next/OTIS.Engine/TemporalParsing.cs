@@ -28,7 +28,7 @@ internal static class TemporalParsing
         if (string.IsNullOrWhiteSpace(dateText)) return null;
 
         // An ambiguous slash date (e.g. 04/05/2025) is rejected instead of guessed.
-        var ambiguous = Regex.Match(dateText, @"^(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(.*))?$");
+        var ambiguous = Regex.Match(dateText, @"^(\d{1,2})/(\d{1,2})/(?:\d{2}|\d{4})(?:\s+(.*))?$");
         if (ambiguous.Success)
         {
             var a = int.Parse(ambiguous.Groups[1].Value, CultureInfo.InvariantCulture);

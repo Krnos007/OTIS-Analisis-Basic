@@ -109,6 +109,17 @@ try
     Check(summary.GetProperty("valid_communications").GetInt32() == 2, "CDR: comunicaciones válidas");
     Check(summary.GetProperty("total_duration_seconds").GetInt64() == 130, "CDR: duración total");
 
+    var ambiguousDatesCsv = Path.Combine(root, "ambiguous-dates.csv");
+    File.WriteAllText(ambiguousDatesCsv,
+        "Origen;Destino;Fecha;Duración\n" +
+        "+12025550100;+12025550199;07/01/22;30\n" +
+        "+12025550100;+12025550199;17/07/22;30\n");
+    var ambiguousDateSummary = JsonSerializer.SerializeToElement(Operations.Execute("summary_cdr", ambiguousDatesCsv, null, null));
+    Check(ambiguousDateSummary.GetProperty("invalid_or_unparseable_dates").GetInt32() == 1,
+        "Fechas: rechazar fecha CSV ambigua con año de dos cifras");
+    Check(ambiguousDateSummary.GetProperty("first_date").GetString() == "2022-07-17 00:00:00",
+        "Fechas: conservar fecha de dos cifras no ambigua cuando el día supera 12");
+
     var validation = JsonSerializer.SerializeToElement(Operations.Execute("validate_records", csv, null, null));
     Check(validation.GetProperty("invalid_records").GetInt32() == 0, "Validación: registros correctos");
 
