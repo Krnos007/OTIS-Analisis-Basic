@@ -36,7 +36,7 @@ public sealed class MainForm : Form
         new("normalize_phones", "Normalizar teléfonos"), new("validate_records", "Validar registros")
     ];
 
-    public MainForm()
+    public MainForm(string? initialFilePath = null, string? initialSheetName = null)
     {
         Text = "OTIS Análisis Basic — versión de desarrollo";
         Width = 1180; Height = 780; MinimumSize = new Size(900, 600);
@@ -53,6 +53,22 @@ public sealed class MainForm : Form
         _grid.SelectionChanged += (_, _) => UpdateSourceButton();
         _filter.TextChanged += (_, _) => ApplyGridFilter();
         _grid.CellDoubleClick += (_, e) => ShowSourceLocation(e.RowIndex);
+
+        if (!string.IsNullOrWhiteSpace(initialFilePath))
+        {
+            var fullPath = Path.GetFullPath(initialFilePath);
+            if (File.Exists(fullPath))
+            {
+                _file.Text = fullPath;
+                _sheet.Text = initialSheetName ?? "";
+                _status.Text = "Libro recibido desde Excel. Selecciona la operación y ejecuta el análisis local.";
+                Text = "OTIS Análisis Basic — " + Path.GetFileName(fullPath);
+            }
+            else
+            {
+                _status.Text = "Excel envió una ruta que ya no existe. Selecciona el archivo manualmente.";
+            }
+        }
     }
 
     private void BuildLayout()
