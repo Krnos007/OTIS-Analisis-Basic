@@ -11,6 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="..\OTIS.Engine\OTIS.Engine.csproj" />
     <ProjectReference Include="..\OTIS.ExcelAddIn\OTIS.ExcelAddIn.csproj" />
-    <ProjectReference Include="..\OTIS.Desktop\OTIS.Desktop.csproj" />
+    <Compile Include="..\OTIS.Desktop\XlsxExporter.cs" Link="XlsxExporter.cs" />
   </ItemGroup>
 </Project>
