@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Xml.Linq;
 using OTIS.Engine;
 using OTIS.ExcelAddIn;
+using OTIS.Desktop;
 
 var root = Path.Combine(Path.GetTempPath(), "otis-smoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
@@ -53,6 +54,39 @@ try
     var dedup = JsonSerializer.SerializeToElement(Operations.Execute("deduplicate_exact", csv, null, null));
     Check(dedup.GetProperty("kept_count").GetInt32() == 1, "Deduplicación: conservar un registro");
     Check(dedup.GetProperty("exact_duplicates_count").GetInt32() == 1, "Deduplicación: detectar duplicado exacto");
+
+
+    var exportPath = Path.Combine(root, "OTIS_resultados.xlsx");
+    XlsxExporter.Export(exportPath,
+        new[] { "Teléfono", "Observación" },
+        new IReadOnlyList<string>[] { new[] { "+12025550100", "texto\u0001 con & y β" } });
+    using (var exportedArchive = ZipFile.OpenRead(exportPath))
+    {
+        var sheetEntry = exportedArchive.GetEntry("xl/worksheets/sheet1.xml")
+            ?? throw new InvalidDataException("No se encontró la hoja exportada.");
+        using var sheetStream = sheetEntry.Open();
+        var exportedSheet = XDocument.Load(sheetStream);
+        XNamespace sheetNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var pane = exportedSheet.Descendants(sheetNs + "pane").Single();
+        Check((string?)pane.Attribute("ySplit") == "1" &&
+              (string?)pane.Attribute("topLeftCell") == "A2" &&
+              (string?)pane.Attribute("state") == "frozen",
+              "XLSX exportado: congelar la primera fila");
+        Check((string?)exportedSheet.Root?.Element(sheetNs + "autoFilter")?.Attribute("ref") == "A1:B2",
+              "XLSX exportado: autofiltro sobre toda la tabla");
+        var exportedText = string.Concat(exportedSheet.Descendants(sheetNs + "t").Select(x => x.Value));
+        Check(exportedText.Contains("texto con & y β", StringComparison.Ordinal),
+              "XLSX exportado: sanear caracteres XML sin perder texto Unicode");
+    }
+
+    var invalidRowsRejected = false;
+    try
+    {
+        XlsxExporter.Export(Path.Combine(root, "invalid.xlsx"), new[] { "A", "B" },
+            new IReadOnlyList<string>[] { new[] { "solo una columna" } });
+    }
+    catch (ArgumentException) { invalidRowsRejected = true; }
+    Check(invalidRowsRejected, "XLSX exportado: rechazar filas con columnas inconsistentes");
 
     var xlsx = Path.Combine(root, "sample.xlsx");
     CreateMinimalXlsx(xlsx);
