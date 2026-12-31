@@ -110,11 +110,39 @@ public static class XlsxExporter
         writer.WriteAttributeString("activePane", "bottomLeft"); writer.WriteAttributeString("state", "frozen"); writer.WriteEndElement();
         writer.WriteStartElement("selection"); writer.WriteAttributeString("pane", "bottomLeft"); writer.WriteAttributeString("activeCell", "A2");
         writer.WriteAttributeString("sqref", "A2"); writer.WriteEndElement(); writer.WriteEndElement(); writer.WriteEndElement();
+        writer.WriteStartElement("cols");
+        for (var column = 0; column < headers.Count; column++)
+        {
+            var width = CalculateColumnWidth(headers[column], rows, column);
+            writer.WriteStartElement("col");
+            writer.WriteAttributeString("min", (column + 1).ToString(CultureInfo.InvariantCulture));
+            writer.WriteAttributeString("max", (column + 1).ToString(CultureInfo.InvariantCulture));
+            writer.WriteAttributeString("width", width.ToString("0.##", CultureInfo.InvariantCulture));
+            writer.WriteAttributeString("customWidth", "1");
+            writer.WriteEndElement();
+        }
+        writer.WriteEndElement();
         writer.WriteStartElement("sheetData"); WriteRow(writer, 1, headers);
         for (var i = 0; i < rows.Count; i++) WriteRow(writer, i + 2, rows[i]);
         writer.WriteEndElement();
         writer.WriteStartElement("autoFilter"); writer.WriteAttributeString("ref", $"A1:{ColumnName(headers.Count)}{rows.Count + 1}");
         writer.WriteEndElement(); writer.WriteEndElement();
+    }
+
+    private static double CalculateColumnWidth(string header, IReadOnlyList<string[]> rows, int columnIndex)
+    {
+        const int sampleLimit = 10_000;
+        const double minWidth = 10;
+        const double maxWidth = 60;
+        var longest = (header ?? "").Length;
+        var count = Math.Min(rows.Count, sampleLimit);
+        for (var i = 0; i < count; i++)
+        {
+            var valueLength = rows[i][columnIndex]?.Length ?? 0;
+            if (valueLength > longest) longest = valueLength;
+            if (longest >= maxWidth) return maxWidth;
+        }
+        return Math.Clamp(longest + 2d, minWidth, maxWidth);
     }
 
     private static string SanitizeSheetName(string? value, HashSet<string> used)
