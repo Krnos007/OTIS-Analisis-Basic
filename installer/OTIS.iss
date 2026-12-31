@@ -200,27 +200,27 @@ end;
 
 procedure CompactOpenValues(const Key: string);
 var
-  Pass: Integer;
-  J: Integer;
-  CurrentName: string;
-  NextName: string;
-  CurrentValue: string;
-  NextValue: string;
+  SourceIndex: Integer;
+  TargetIndex: Integer;
+  SourceName: string;
+  TargetName: string;
+  Existing: string;
 begin
-  for Pass := 0 to 99 do
+  TargetIndex := 0;
+  for SourceIndex := 0 to 99 do
   begin
-    for J := 0 to 98 do
+    if SourceIndex = 0 then SourceName := 'OPEN'
+    else SourceName := 'OPEN' + IntToStr(SourceIndex);
+    if RegQueryStringValue(HKCU, Key, SourceName, Existing) then
     begin
-      if J = 0 then CurrentName := 'OPEN' else CurrentName := 'OPEN' + IntToStr(J);
-      NextName := 'OPEN' + IntToStr(J + 1);
-      if not RegQueryStringValue(HKCU, Key, CurrentName, CurrentValue) then
+      if TargetIndex = 0 then TargetName := 'OPEN'
+      else TargetName := 'OPEN' + IntToStr(TargetIndex);
+      if TargetIndex <> SourceIndex then
       begin
-        if RegQueryStringValue(HKCU, Key, NextName, NextValue) then
-        begin
-          RegWriteStringValue(HKCU, Key, CurrentName, NextValue);
-          RegDeleteValue(HKCU, Key, NextName);
-        end;
+        RegWriteStringValue(HKCU, Key, TargetName, Existing);
+        RegDeleteValue(HKCU, Key, SourceName);
       end;
+      TargetIndex := TargetIndex + 1;
     end;
   end;
 end;
