@@ -241,14 +241,16 @@ try
         new KeyValuePair<string, string?>("source_file", "C:\\datos\\base.csv"),
         new KeyValuePair<string, string?>("source_sheet", "Datos"),
         new KeyValuePair<string, string?>("source_row", "8"),
-        new KeyValuePair<string, string?>("merged_sources", """[
+        new KeyValuePair<string, string?>("merged_sources", """
+        [
             {"source_file":"C:\\datos\\base.csv","source_sheet":"Datos","source_row":8},
             {"source_file":"C:\\datos\\otro.csv","source_sheet":"Hoja 2","source_row":12},
             {"source_file":"c:\\DATOS\\BASE.CSV","source_sheet":"datos","source_row":"8"},
             {"source_file":"C:\\datos\\tercero.csv","source_sheet":"Datos","source_row":""},
             null,
             42
-        ]""")
+        ]
+        """)
     };
     var extractedProvenance = ProvenanceExtractor.Extract(provenanceCells);
     Check(extractedProvenance.Count == 2, "Procedencia: reunir referencias directas y múltiples fuentes eliminando duplicados sin distinguir mayúsculas");
