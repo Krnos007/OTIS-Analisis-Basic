@@ -11,6 +11,23 @@ var root = Path.Combine(Path.GetTempPath(), "otis-smoke-" + Guid.NewGuid().ToStr
 Directory.CreateDirectory(root);
 try
 {
+    // Validación de opciones: impedir parámetros incompletos o fuera de límites antes de leer archivos.
+    OperationOptionsValidator.Validate("global_search", Options("""{"query":"555","limit":10000}"""));
+    Check(true, "Opciones: búsqueda con límite máximo válido");
+    CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("global_search", Options("""{"limit":10}""")),
+        "Opciones: búsqueda exige texto");
+    OperationOptionsValidator.Validate("compare_locations", Options("""{"number_a":"A","number_b":"B","window_minutes":0}"""));
+    CheckThrows<ArgumentOutOfRangeException>(() => OperationOptionsValidator.Validate("compare_locations", Options("""{"number_a":"A","number_b":"B","window_minutes":1441}""")),
+        "Opciones: rechazar ventana temporal superior a 1440");
+    CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("separate_communications", Options("""{"selected_numbers":["A"]}""")),
+        "Opciones: separar comunicaciones exige al menos dos números");
+    CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("common_contacts", Options("""{"subject_numbers":["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U"]}""")),
+        "Opciones: contactos comunes limita a 20 números");
+    CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("merge_files", Options("""{"paths":["file0.csv","file1.csv","file2.csv","file3.csv","file4.csv","file5.csv","file6.csv","file7.csv","file8.csv","file9.csv","file10.csv","file11.csv","file12.csv","file13.csv","file14.csv","file15.csv","file16.csv","file17.csv","file18.csv","file19.csv","file20.csv","file21.csv","file22.csv","file23.csv","file24.csv","file25.csv","file26.csv","file27.csv","file28.csv","file29.csv","file30.csv","file31.csv","file32.csv","file33.csv","file34.csv","file35.csv","file36.csv","file37.csv","file38.csv","file39.csv","file40.csv","file41.csv","file42.csv","file43.csv","file44.csv","file45.csv","file46.csv","file47.csv","file48.csv","file49.csv","file50.csv","file51.csv","file52.csv","file53.csv","file54.csv","file55.csv","file56.csv","file57.csv","file58.csv","file59.csv","file60.csv","file61.csv","file62.csv","file63.csv","file64.csv","file65.csv","file66.csv","file67.csv","file68.csv","file69.csv","file70.csv","file71.csv","file72.csv","file73.csv","file74.csv","file75.csv","file76.csv","file77.csv","file78.csv","file79.csv","file80.csv","file81.csv","file82.csv","file83.csv","file84.csv","file85.csv","file86.csv","file87.csv","file88.csv","file89.csv","file90.csv","file91.csv","file92.csv","file93.csv","file94.csv","file95.csv","file96.csv","file97.csv","file98.csv","file99.csv"]}""")),
+        "Opciones: unión limita a 99 archivos adicionales");
+    CheckThrows<ArgumentException>(() => OperationOptionsValidator.Validate("relationship_graph", Options("""{"subject_numbers":["A","B"],"max_levels":4}""")),
+        "Opciones: grafo limita los niveles a tres");
+
     var csv = Path.Combine(root, "sample.csv");
     File.WriteAllText(csv,
         "Origen;Destino;Fecha;Duración\n" +
@@ -355,6 +372,13 @@ static Dictionary<string, JsonElement> Options(string json)
     using var document = JsonDocument.Parse(json);
     return document.RootElement.EnumerateObject()
         .ToDictionary(x => x.Name, x => x.Value.Clone(), StringComparer.Ordinal);
+}
+
+static void CheckThrows<TException>(Action action, string name) where TException : Exception
+{
+    try { action(); }
+    catch (TException) { Console.WriteLine("OK: " + name); return; }
+    throw new InvalidOperationException("FALLO: " + name);
 }
 
 static void Check(bool condition, string name)
