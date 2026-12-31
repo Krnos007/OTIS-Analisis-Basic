@@ -19,7 +19,7 @@ public sealed class MainForm : Form
     private readonly TextBox _filter = new() { Dock = DockStyle.Fill, PlaceholderText = "Filtrar resultados…" };
     private readonly Button _run = new() { Text = "Ejecutar análisis", AutoSize = true };
     private readonly Button _save = new() { Text = "Guardar JSON", AutoSize = true, Enabled = false };
-    private readonly Button _exportExcel = new() { Text = "Exportar tabla a Excel…", AutoSize = true, Enabled = false };
+    private readonly Button _exportExcel = new() { Text = "Exportar libro OTIS…", AutoSize = true, Enabled = false };
     private readonly Button _openSource = new() { Text = "Abrir fuente de fila seleccionada", AutoSize = true, Enabled = false };
     private readonly Button _navigateExcel = new() { Text = "Ir a fila en Excel", AutoSize = true, Enabled = false };
     private readonly Label _rowCount = new() { AutoSize = true, Text = "0 filas" };
@@ -528,8 +528,38 @@ public sealed class MainForm : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         try
         {
-            XlsxExporter.Export(_grid, dialog.FileName);
-            _status.Text = "Tabla exportada a un libro Excel nuevo. El archivo fuente permanece intacto.";
+            var columns = _grid.Columns.Cast<DataGridViewColumn>().Where(column => column.Visible).ToList();
+            var visibleRows = _grid.Rows.Cast<DataGridViewRow>().Where(row => !row.IsNewRow && row.Visible).ToList();
+            var resultRows = visibleRows.Select(row => (IReadOnlyList<string>)columns
+                .Select(column => Convert.ToString(row.Cells[column.Index].Value, System.Globalization.CultureInfo.InvariantCulture) ?? "")
+                .ToList()).ToList();
+
+            var summaryRows = new List<IReadOnlyList<string>>
+            {
+                new[] { "Aplicación", "OTIS Análisis Basic" },
+                new[] { "Operación", Convert.ToString(_operation.SelectedValue) ?? "" },
+                new[] { "Archivo de entrada", _file.Text },
+                new[] { "Hoja solicitada", _sheet.Text },
+                new[] { "Fecha de exportación", DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz") },
+                new[] { "Filas visibles exportadas", visibleRows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+                new[] { "Filas totales en la tabla", _grid.Rows.Cast<DataGridViewRow>().Count(row => !row.IsNewRow).ToString(System.Globalization.CultureInfo.InvariantCulture) },
+                new[] { "Filtro aplicado", _filter.Text },
+                new[] { "Archivo original modificado", "No" }
+            };
+            var provenanceRows = visibleRows.Select(row => (IReadOnlyList<string>)new[]
+            {
+                FindCell(row, "source_file") ?? "",
+                FindCell(row, "source_sheet") ?? "",
+                FindCell(row, "source_row") ?? ""
+            }).ToList();
+
+            XlsxExporter.ExportWorkbook(dialog.FileName,
+            [
+                new XlsxExporter.WorksheetData("Resumen", ["Campo", "Valor"], summaryRows),
+                new XlsxExporter.WorksheetData("Resultados", columns.Select(column => column.HeaderText).ToList(), resultRows),
+                new XlsxExporter.WorksheetData("Procedencia", ["Archivo de origen", "Hoja de origen", "Fila de origen"], provenanceRows)
+            ]);
+            _status.Text = "Libro OTIS exportado con resumen, resultados y procedencia. El archivo fuente permanece intacto.";
         }
         catch (Exception ex)
         {
