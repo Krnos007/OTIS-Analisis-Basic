@@ -119,19 +119,43 @@ jobs:
           $xll32 = Get-ChildItem $output -Filter *.xll -Recurse |
             Where-Object { $_.Name -match "packed" -and $_.Name -notmatch "64" } |
             Select-Object -First 1
-          if ($null -ne $xll32) {
-            Copy-Item $xll32.FullName "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn-x86.xll"
+          if ($null -eq $xll32) {
+            throw "Excel-DNA no produjo el XLL x86 necesario para instalaciones con Excel de 32 bits."
           }
+          Copy-Item $xll32.FullName "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn-x86.xll"
           Copy-Item "OTIS.Next/OTIS.ExcelAddIn/README.md" "artifacts/OTIS-Complete/ExcelAddIn/INSTRUCCIONES.txt"
-          if (-not (Test-Path "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn.xll")) {
-            throw "No se pudo copiar el complemento Excel-DNA."
+          if (-not (Test-Path "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn.xll") -or -not (Test-Path "artifacts/OTIS-Complete/ExcelAddIn/OTIS.ExcelAddIn-x86.xll")) {
+            throw "Falta uno de los complementos Excel-DNA requeridos (x64/x86)."
           }
 
-      - name: Guardar ejecutable y artefactos
+      - name: Instalar compilador Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Crear instalador único OTIS
+        shell: pwsh
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if ($null -eq $iscc) {
+            $candidate = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6/ISCC.exe"
+            if (Test-Path $candidate) { $isccPath = $candidate }
+            else { throw "No se encontró ISCC.exe después de instalar Inno Setup." }
+          } else { $isccPath = $iscc.Source }
+          & $isccPath "/DAppVersion=1.0.$env:GITHUB_RUN_NUMBER" "installer/OTIS.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "artifacts/installer/Instalar_OTIS.exe")) {
+            throw "Inno Setup no generó Instalar_OTIS.exe."
+          }
+          $size = (Get-Item "artifacts/installer/Instalar_OTIS.exe").Length
+          if ($size -lt 10000000) { throw "El instalador generado parece incompleto ($size bytes)." }
+
+      - name: Guardar instalador OTIS
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: OTIS-Complete-Windows-x64
-          path: artifacts/OTIS-Complete/
+          name: OTIS-Installer-Windows-x64
+          path: artifacts/installer/Instalar_OTIS.exe
           if-no-files-found: error
           retention-days: 14
