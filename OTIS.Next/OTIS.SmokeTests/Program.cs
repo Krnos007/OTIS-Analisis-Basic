@@ -40,7 +40,8 @@ try
     var ribbonDocument = XDocument.Parse(ribbonXml);
     XNamespace ribbonNs = "http://schemas.microsoft.com/office/2009/07/customui";
     Check(ribbonDocument.Descendants(ribbonNs + "tab").Any(x => (string?)x.Attribute("label") == "OTIS"), "Excel-DNA: pestaña Ribbon OTIS");
-    Check(ribbonDocument.Descendants(ribbonNs + "button").Count() == 2, "Excel-DNA: botones Abrir OTIS y Acerca de");
+    Check(ribbonDocument.Descendants(ribbonNs + "button").Count() == 3, "Excel-DNA: tres botones de la pestaña OTIS");
+    Check(ribbonDocument.Descendants(ribbonNs + "button").Any(x => (string?)x.Attribute("onAction") == "OnAnalyzeActiveWorkbook"), "Excel-DNA: acción para analizar el libro activo");
 
     var summary = JsonSerializer.SerializeToElement(Operations.Execute("summary_cdr", csv, null, null));
     Check(summary.GetProperty("valid_communications").GetInt32() == 2, "CDR: comunicaciones válidas");
