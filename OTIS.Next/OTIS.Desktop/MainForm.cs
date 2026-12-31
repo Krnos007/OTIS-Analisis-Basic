@@ -311,7 +311,29 @@ public sealed class MainForm : Form
     {
         var json = JsonSerializer.SerializeToElement(result);
         JsonElement rows = default;
-        string[] preferred = ["records", "kept_records", "duplicate_records", "results", "matches", "communications", "edges", "nodes", "common_contacts"];
+        var operation = _operation.SelectedValue as string ?? "";
+        string[] operationCollections = operation switch
+        {
+            "relationship_graph" => ["directed_edges", "routes_between_subjects", "edges", "nodes"],
+            "common_contacts" => ["shared_contacts", "exclusive_contacts", "direct_subject_communications", "contacts_by_subject", "common_contacts"],
+            "summary_locations" => ["frequency_by_antenna", "frequency_by_area", "frequency_by_number", "activity_by_day"],
+            "compare_files" => ["exact_match_groups", "only_in_a", "only_in_b"],
+            "compare_locations" => ["matches"],
+            "deduplicate_exact" => ["kept_records", "duplicate_records"],
+            "normalize_phones" => ["results"],
+            "separate_communications" => ["records"],
+            "merge_files" => ["records"],
+            "global_search" => ["matches"],
+            "read_records" => ["records"],
+            _ => Array.Empty<string>()
+        };
+        string[] preferred = operationCollections
+            .Concat(["records", "kept_records", "duplicate_records", "results", "matches",
+                "communications", "directed_edges", "routes_between_subjects", "shared_contacts",
+                "exclusive_contacts", "direct_subject_communications", "contacts_by_subject",
+                "frequency_by_antenna", "frequency_by_area", "frequency_by_number", "activity_by_day",
+                "exact_match_groups", "only_in_a", "only_in_b", "edges", "nodes", "common_contacts"])
+            .Distinct(StringComparer.Ordinal).ToArray();
         foreach (var name in preferred)
             if (TryFindArray(json, name, out rows) && rows.GetArrayLength() > 0) break;
         if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() == 0)
