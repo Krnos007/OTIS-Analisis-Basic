@@ -176,17 +176,17 @@ begin
 
   if not FileExists(XllPath) then
   begin
-    MsgBox('No se encontró el complemento de Excel para la arquitectura seleccionada. OTIS Desktop sí quedó instalado. Puedes volver a ejecutar el instalador y seleccionar la arquitectura correcta.', mbError, MB_OK);
+    SuppressibleMsgBox('No se encontró el complemento de Excel para la arquitectura seleccionada. OTIS Desktop sí quedó instalado. Puedes volver a ejecutar el instalador y seleccionar la arquitectura correcta.', mbError, MB_OK, IDOK);
     Exit;
   end;
 
   ValueName := FindFreeOpenValue(RootKey, Key, XllPath);
   if not RegWriteStringValue(RootKey, Key, ValueName, '/R "' + XllPath + '"') then
-    MsgBox('OTIS se instaló, pero Windows no permitió registrar el complemento automáticamente. Puedes activarlo desde Excel > Archivo > Opciones > Complementos > Ir > Examinar.', mbError, MB_OK)
+    SuppressibleMsgBox('OTIS se instaló, pero Windows no permitió registrar el complemento automáticamente. Puedes activarlo desde Excel > Archivo > Opciones > Complementos > Ir > Examinar.', mbError, MB_OK, IDOK)
   else
   begin
     if ExcelArchCombo.ItemIndex = 1 then BitnessText := '32' else BitnessText := '64';
-    MsgBox('El complemento OTIS quedó instalado y registrado para Excel de ' + BitnessText + ' bits. Cierra y vuelve a abrir Excel para cargarlo.', mbInformation, MB_OK);
+    SuppressibleMsgBox('El complemento OTIS quedó instalado y registrado para Excel de ' + BitnessText + ' bits. Cierra y vuelve a abrir Excel para cargarlo.', mbInformation, MB_OK, IDOK);
   end;
 end;
 
@@ -202,7 +202,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('exceladdin') then
+  if (CurStep = ssDone) and WizardIsTaskSelected('exceladdin') then
     RegisterExcelAddIn;
 end;
 
