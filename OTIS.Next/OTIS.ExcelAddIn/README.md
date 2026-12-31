@@ -26,6 +26,7 @@ Para quitarlo, volver a la misma pantalla, desmarcar el complemento y cerrar Exc
 ## Compatibilidad
 
 - Requiere Excel de escritorio para Windows; Excel para web y Mac no cargan este XLL.
-- El XLL x64 requiere Office/Excel de 64 bits.
-- La compilación se empaqueta con Excel-DNA y el motor .NET de OTIS. La ejecución no necesita conexión a Internet; la primera instalación debe realizarse desde una carpeta local.
+- Se genera un XLL x64 y otro x86; cada uno debe coincidir con la arquitectura de Excel, no necesariamente con la de Windows.
+- El complemento .NET 10 requiere el .NET 10 Desktop Runtime de la misma arquitectura. El instalador general de OTIS incluye los instaladores oficiales x86/x64 y los instala sin conexión cuando se selecciona el complemento. Para una instalación manual del XLL, instala primero el .NET 10 Desktop Runtime adecuado.
+- La compilación se empaqueta con Excel-DNA y el motor .NET de OTIS. Una vez instalado, el análisis no necesita conexión a Internet.
 - Esta primera entrega del complemento expone funciones de hoja. El panel de análisis, selección de archivos y escritura de resultados dentro de Excel se desarrollarán y validarán en fases posteriores.
