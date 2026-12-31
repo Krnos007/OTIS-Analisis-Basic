@@ -235,6 +235,50 @@ try
     catch (InvalidDataException) { missingSheetThrown = true; }
     Check(missingSheetThrown, "XLSX: informar hoja inexistente");
 
+
+    var provenanceCells = new[]
+    {
+        new KeyValuePair<string, string?>("source_file", "C:\\datos\\base.csv"),
+        new KeyValuePair<string, string?>("source_sheet", "Datos"),
+        new KeyValuePair<string, string?>("source_row", "8"),
+        new KeyValuePair<string, string?>("merged_sources", """[
+            {"source_file":"C:\\datos\\base.csv","source_sheet":"Datos","source_row":8},
+            {"source_file":"C:\\datos\\otro.csv","source_sheet":"Hoja 2","source_row":12},
+            {"source_file":"c:\\DATOS\\BASE.CSV","source_sheet":"datos","source_row":"8"},
+            {"source_file":"C:\\datos\\tercero.csv","source_sheet":"Datos","source_row":""},
+            null,
+            42
+        ]""")
+    };
+    var extractedProvenance = ProvenanceExtractor.Extract(provenanceCells);
+    Check(extractedProvenance.Count == 2, "Procedencia: reunir referencias directas y múltiples fuentes eliminando duplicados sin distinguir mayúsculas");
+    Check(extractedProvenance[0].File == "C:\\datos\\base.csv" &&
+          extractedProvenance[0].Sheet == "Datos" && extractedProvenance[0].Row == "8",
+          "Procedencia: conservar la referencia directa de archivo, hoja y fila");
+    Check(extractedProvenance[1].File == "C:\\datos\\otro.csv" &&
+          extractedProvenance[1].Sheet == "Hoja 2" && extractedProvenance[1].Row == "12",
+          "Procedencia: extraer correctamente una fuente adicional");
+
+    var malformedProvenance = ProvenanceExtractor.Extract(new[]
+    {
+        new KeyValuePair<string, string?>("source_file", "entrada.csv"),
+        new KeyValuePair<string, string?>("source_row", "4"),
+        new KeyValuePair<string, string?>("merged_sources", "{ JSON inválido"),
+        new KeyValuePair<string, string?>("other_sources", """{"source_file":"ignorado.csv","source_row":2}""")
+    });
+    Check(malformedProvenance.Count == 1 && malformedProvenance[0].File == "entrada.csv",
+        "Procedencia: tolerar JSON inválido y estructuras que no sean arrays");
+
+    var separatorProvenance = ProvenanceExtractor.Extract(new[]
+    {
+        new KeyValuePair<string, string?>("source_file", "a\\u001fb"),
+        new KeyValuePair<string, string?>("source_sheet", "c"),
+        new KeyValuePair<string, string?>("source_row", "1"),
+        new KeyValuePair<string, string?>("extra_sources", """[{"source_file":"a","source_sheet":"b\\u001fc","source_row":"1"}]""")
+    });
+    Check(separatorProvenance.Count == 2,
+        "Procedencia: evitar colisiones de claves cuando los valores contienen separadores");
+
     Console.WriteLine("OTIS C# smoke tests: todas las comprobaciones aprobadas.");
 }
 finally
