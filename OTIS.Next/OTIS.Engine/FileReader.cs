@@ -166,6 +166,7 @@ public static class FileReader
             var type = (string?)cell.Attribute("t");
             string? value = type == "inlineStr" ? string.Concat(cell.Descendants(ns + "t").Select(t => (string?)t ?? "")) : (string?)cell.Element(ns + "v");
             if (type == "s" && int.TryParse(value, out var index) && index >= 0 && index < shared.Count) value = shared[index];
+            else if (type == "b") value = value switch { "1" => "TRUE", "0" => "FALSE", _ => value };
             else if (type is null && int.TryParse((string?)cell.Attribute("s"), out var styleIndex) && dateStyleIndices.Contains(styleIndex) && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var serial))
                 value = FormatExcelDate(serial, date1904);
             result[RegexNonLetters().Replace(reference, "")] = value;

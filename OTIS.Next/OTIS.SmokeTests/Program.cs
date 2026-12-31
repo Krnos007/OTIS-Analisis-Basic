@@ -298,6 +298,9 @@ try
     Check(excelRecords[0].SourceRow == 8, "XLSX: conservar número real de fila");
     Check(excelRecords[0].Normalized.GetValueOrDefault("origin") == "+12025550100", "XLSX: leer cadenas compartidas y normalizar encabezados");
     Check(excelRecords[0].Normalized.GetValueOrDefault("date") == "2026-12-30", "XLSX: convertir fechas serializadas según el estilo de celda");
+    Check(excelRecords[0].Values.GetValueOrDefault("Activo") == "TRUE", "XLSX: convertir celdas booleanas a texto legible");
+    Check(excelRecords[0].Values.GetValueOrDefault("Error") == "#DIV/0!", "XLSX: conservar códigos de error de Excel");
+    Check(excelRecords[0].Values.GetValueOrDefault("Calculado") == "2", "XLSX: leer el resultado almacenado de fórmulas sin ejecutarlas");
     Check(Path.GetFullPath(xlsx) == excelRecords[0].SourceFile, "XLSX: ruta absoluta de procedencia");
 
     var missingSheetThrown = false;
@@ -378,8 +381,9 @@ static void CreateMinimalXlsx(string path)
     AddXml(archive, "xl/sharedStrings.xml",
         """
         <?xml version="1.0" encoding="UTF-8"?>
-        <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="5" uniqueCount="5">
+        <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="8" uniqueCount="8">
           <si><t>Origen</t></si><si><t>Destino</t></si><si><t>Fecha</t></si>
+          <si><t>Activo</t></si><si><t>Error</t></si><si><t>Calculado</t></si>
           <si><t>+12025550100</t></si><si><t>+12025550199</t></si>
         </sst>
         """);
@@ -395,8 +399,8 @@ static void CreateMinimalXlsx(string path)
         <?xml version="1.0" encoding="UTF-8"?>
         <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
           <sheetData>
-            <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>
-            <row r="8"><c r="A8" t="s"><v>3</v></c><c r="B8" t="s"><v>4</v></c><c r="C8" s="1"><v>46386</v></c></row>
+            <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c><c r="E1" t="s"><v>4</v></c><c r="F1" t="s"><v>5</v></c></row>
+            <row r="8"><c r="A8" t="s"><v>6</v></c><c r="B8" t="s"><v>7</v></c><c r="C8" s="1"><v>46386</v></c><c r="D8" t="b"><v>1</v></c><c r="E8" t="e"><v>#DIV/0!</v></c><c r="F8"><f>1+1</f><v>2</v></c></row>
           </sheetData>
         </worksheet>
         """);
