@@ -79,9 +79,12 @@ var
   I: Integer;
   Key: string;
 begin
-  Versions := ['16.0', '15.0', '14.0', '12.0'];
+  Versions[0] := '16.0';
+  Versions[1] := '15.0';
+  Versions[2] := '14.0';
+  Versions[3] := '12.0';
   Result := '16.0';
-  for I := 0 to GetArrayLength(Versions) - 1 do
+  for I := 0 to 3 do
   begin
     Key := 'SOFTWARE\Microsoft\Office\' + Versions[I] + '\Excel';
     if RegKeyExists(HKLM64, Key) or RegKeyExists(HKLM32, Key) or RegKeyExists(HKCU, Key) then
@@ -178,7 +181,7 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Versions: array of string;
+  Versions: array[0..3] of string;
   I: Integer;
   J: Integer;
   Key: string;
