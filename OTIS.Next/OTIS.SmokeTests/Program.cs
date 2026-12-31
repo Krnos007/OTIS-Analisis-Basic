@@ -58,6 +58,20 @@ try
     var phone = PhoneNormalization.Normalize("+1 202-555-0100");
     Check(phone.Normalized == "+12025550100", "Teléfonos: normalización internacional");
     Check(phone.ValidationStatus == "syntax_only", "Teléfonos: estado de validación");
+    var usNational = PhoneNormalization.Normalize("202-555-0100", "US", true);
+    Check(usNational.Normalized == "+12025550100" && usNational.Country == "US" && usNational.CountryCode == "1",
+        "Teléfonos: resolver país nacional US con prefijo compartido +1");
+    var caNational = PhoneNormalization.Normalize("416-555-0100", "CA", true);
+    Check(caNational.Normalized == "+14165550100" && caNational.Country == "CA" && caNational.CountryCode == "1",
+        "Teléfonos: resolver país nacional CA con prefijo compartido +1");
+    var ruNational = PhoneNormalization.Normalize("4951234567", "RU", true);
+    Check(ruNational.Normalized == "+74951234567" && ruNational.Country == "RU" && ruNational.CountryCode == "7",
+        "Teléfonos: resolver país nacional RU con prefijo compartido +7");
+    var kzNational = PhoneNormalization.Normalize("7172123456", "KZ", true);
+    Check(kzNational.Normalized == "+77172123456" && kzNational.Country == "KZ" && kzNational.CountryCode == "7",
+        "Teléfonos: resolver país nacional KZ con prefijo compartido +7");
+    Check(PhoneNormalization.Normalize("12345", "ZZ", true).ValidationStatus == "review",
+        "Teléfonos: marcar país ISO no incluido para revisión");
     Check(PhoneNormalization.Normalize("12A45").ValidationStatus == "ambiguous", "Teléfonos: rechazar letras y extensiones ambiguas");
     Check(OtisFunctions.NormalizePhone("+1 202-555-0100") == "+12025550100", "Excel-DNA: función OTIS.NORMALIZARTELEFONO");
     Check(OtisFunctions.PhoneStatus("+1 202-555-0100") == "syntax_only", "Excel-DNA: función OTIS.ESTADOTELEFONO");

@@ -47,13 +47,21 @@ public static class PhoneNormalization
 
         if (assumeNational && !string.IsNullOrWhiteSpace(nationalCountry))
         {
-            var code = CountryCodes.FirstOrDefault(x => x.Value == nationalCountry.Trim().ToUpperInvariant() && !x.Value.Contains('/')).Key;
+            var requestedCountry = nationalCountry.Trim().ToUpperInvariant();
+            // Shared calling codes (for example +1 and +7) are valid national contexts too.
+            // Resolve the explicitly supplied ISO country inside the shared-code entry.
+            var code = CountryCodes
+                .Where(entry => entry.Value.Split('/', StringSplitOptions.TrimEntries)
+                    .Contains(requestedCountry, StringComparer.Ordinal))
+                .OrderByDescending(entry => entry.Key.Length)
+                .Select(entry => entry.Key)
+                .FirstOrDefault();
             if (code is null) return new PhoneResult(original, digits, digits, null, null, "unknown", "national_context_unresolved", "low", "review", warnings.Append("País nacional no reconocido por la tabla de códigos incluida.").ToArray());
             if (digits.Length + code.Length > 15) return new PhoneResult(original, digits, digits, nationalCountry.ToUpperInvariant(), code, "unknown", "national_context", "low", "invalid_length", warnings.Append("Longitud resultante superior a 15 dígitos.").ToArray());
             var normalized = "+" + code + digits;
             if (nationalCountry.Trim().Equals("CU", StringComparison.OrdinalIgnoreCase) && digits.Length != 8)
                 return new PhoneResult(original, normalized, normalized[1..], "CU", code, "unknown", "national_context", "low", "review", warnings.Append("Longitud nacional cubana distinta de 8 dígitos; requiere revisión.").ToArray());
-            return new PhoneResult(original, normalized, normalized[1..], nationalCountry.ToUpperInvariant(), code, "unknown", "explicit_national_context", "medium", "syntax_only", warnings);
+            return new PhoneResult(original, normalized, normalized[1..], requestedCountry, code, "unknown", "explicit_national_context", "medium", "syntax_only", warnings);
         }
         return new PhoneResult(original, digits, digits, null, null, "unknown", "digits_only_unassigned", "low", "unassigned_national", warnings.Append("Sin prefijo internacional; no se asignó país automáticamente.").ToArray());
 
