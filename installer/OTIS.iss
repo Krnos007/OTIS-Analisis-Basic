@@ -167,12 +167,12 @@ var
   RootKey: Integer;
 begin
   Version := GetExcelVersion;
-  Key := 'Software\\Microsoft\\Office\\' + Version + '\\Excel\\Options';
+  Key := 'Software\Microsoft\Office\' + Version + '\Excel\Options';
   RootKey := GetExcelRegistryRoot;
   if ExcelArchCombo.ItemIndex = 1 then
-    XllPath := ExpandConstant('{app}\\ExcelAddIn\\OTIS.ExcelAddIn-x86.xll')
+    XllPath := ExpandConstant('{app}\ExcelAddIn\OTIS.ExcelAddIn-x86.xll')
   else
-    XllPath := ExpandConstant('{app}\\ExcelAddIn\\OTIS.ExcelAddIn.xll');
+    XllPath := ExpandConstant('{app}\ExcelAddIn\OTIS.ExcelAddIn.xll');
 
   if not FileExists(XllPath) then
   begin
@@ -266,7 +266,7 @@ begin
     Versions[3] := '12.0';
     for I := 0 to 3 do
     begin
-      Key := 'Software\\Microsoft\\Office\\' + Versions[I] + '\\Excel\\Options';
+      Key := 'Software\Microsoft\Office\' + Versions[I] + '\Excel\Options';
       RemoveOTISOpenValues(HKCU32, Key);
       RemoveOTISOpenValues(HKCU64, Key);
     end;
