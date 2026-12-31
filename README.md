@@ -25,6 +25,12 @@ El repositorio contiene el motor analítico C#, una aplicación WinForms, una CL
 - Python 3.10+ para las pruebas del motor de referencia.
 - Excel de escritorio Windows únicamente para validar la futura integración y la navegación real en Excel.
 
+## Complemento de Excel (en desarrollo)
+
+Se ha incorporado el proyecto `OTIS.Next/OTIS.ExcelAddIn`, basado en Excel-DNA 1.9.0 y el mismo motor local `OTIS.Engine`. La primera versión expone funciones de hoja para normalización y validación sintáctica de teléfonos. El flujo de Windows compila y empaqueta el programa Desktop y el XLL en un mismo artefacto cuando ambas compilaciones pasan.
+
+**Todavía no se debe considerar el complemento como validado para producción:** falta confirmar la generación del XLL en CI y probar su carga y sus fórmulas en Excel de escritorio real. Esta primera fase no incluye aún un panel de análisis completo dentro de Excel ni un instalador integrado.
+
 ## Compilación automática en GitHub
 
 El repositorio ya está conectado al flujo de CI. No es necesario subir ZIPs ni iniciar manualmente cada compilación:
