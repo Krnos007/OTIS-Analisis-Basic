@@ -280,7 +280,7 @@ public sealed class MainForm : Form
             var text = control is TextBox box ? box.Text.Trim() : "";
             if (string.IsNullOrWhiteSpace(text))
             {
-                if (key is "query" or "second_path")
+                if (key == "query")
                     throw new ArgumentException($"El campo «{key}» es obligatorio.");
                 continue;
             }
