@@ -28,6 +28,80 @@ public static class Operations
     }
 
 
+    /// <summary>Runs one analysis over a selected set of local source files.</summary>
+    public static object ExecuteMany(string operation, IReadOnlyList<string> paths, string? sheet,
+        Dictionary<string, System.Text.Json.JsonElement>? options)
+    {
+        options ??= new();
+        OperationOptionsValidator.Validate(operation, options);
+        if (paths.Count == 0) throw new ArgumentException("Seleccione al menos un archivo de entrada.");
+        if (paths.Count > 100) throw new ArgumentException("OTIS admite hasta 100 archivos por ejecución.");
+        foreach (var path in paths)
+        {
+            if (!File.Exists(path)) throw new FileNotFoundException($"No existe el archivo de entrada: {path}", path);
+        }
+
+        if (operation == "compare_files")
+        {
+            var firstPath = paths[0];
+            var secondPath = GetString(options, "second_path");
+            if (string.IsNullOrWhiteSpace(secondPath)) throw new ArgumentException("compare_files requiere un segundo archivo.");
+            var firstRecords = FileReader.Read(firstPath, GetString(options, "first_sheet") ?? sheet);
+            var secondRecords = FileReader.Read(secondPath, GetString(options, "second_sheet"));
+            var comparison = FileSetOperations.Compare(firstRecords, secondRecords);
+            var comparedPaths = new[] { firstPath, secondPath };
+            return AddBatchMetadata(comparison, comparedPaths, firstRecords.Count + secondRecords.Count);
+        }
+
+        if (operation == "merge_files")
+        {
+            var allPaths = paths.ToList();
+            if (options.TryGetValue("paths", out var additional) && additional.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var item in additional.EnumerateArray())
+                {
+                    if (item.ValueKind != System.Text.Json.JsonValueKind.String) continue;
+                    var candidate = item.GetString();
+                    if (!string.IsNullOrWhiteSpace(candidate) && !allPaths.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                        allPaths.Add(candidate);
+                }
+            }
+            if (allPaths.Count > 100) throw new ArgumentException("La unión admite como máximo 100 archivos.");
+            var sets = allPaths.Select((path, index) => (IReadOnlyList<SourceRecord>)FileReader.Read(path, index == 0 ? sheet : null)).ToList();
+            var merged = FileSetOperations.Merge(sets);
+            return AddBatchMetadata(merged, allPaths, sets.Sum(x => x.Count));
+        }
+
+        var records = paths.SelectMany(path => FileReader.Read(path, sheet)).ToList();
+        object result = operation switch
+        {
+            "read_records" => new { row_count = records.Count, records },
+            "global_search" => Search(records, options),
+            "deduplicate_exact" => Deduplicate(records),
+            "summary_cdr" => CommunicationStatistics.SummarizeCdr(records, GetString(options, "subject_number")),
+            "summary_sms" => CommunicationStatistics.SummarizeSms(records, GetString(options, "subject_number")),
+            "summary_locations" => LocationStatistics.Summarize(records, GetString(options, "subject_number")),
+            "compare_locations" => LocationStatistics.Compare(records, GetString(options, "number_a"), GetString(options, "number_b"), GetInt(options, "window_minutes", 60)),
+            "separate_communications" => CommunicationSelection.Separate(records, GetStringArray(options, "selected_numbers")),
+            "validate_records" => RecordValidation.Validate(records),
+            "normalize_phones" => NormalizePhones(records, options),
+            "common_contacts" => ContactAnalysis.CommonContacts(records, GetStringArray(options, "subject_numbers")),
+            "relationship_graph" => RelationshipGraph.Analyze(records, GetStringArray(options, "subject_numbers"), GetInt(options, "max_levels", 3), GetInt(options, "max_routes", 5000), GetInt(options, "max_edge_visits", 200000)),
+            _ => throw new ArgumentException($"Operación no compatible con procesamiento por lotes: {operation}")
+        };
+        return AddBatchMetadata(result, paths, records.Count);
+    }
+
+    private static object AddBatchMetadata(object result, IReadOnlyList<string> paths, int recordCount)
+    {
+        var node = System.Text.Json.JsonSerializer.SerializeToNode(result) as System.Text.Json.Nodes.JsonObject
+            ?? new System.Text.Json.Nodes.JsonObject { ["result"] = System.Text.Json.JsonSerializer.SerializeToNode(result) };
+        node["input_file_count"] = paths.Count;
+        node["input_record_count"] = recordCount;
+        node["input_files"] = System.Text.Json.JsonSerializer.SerializeToNode(paths);
+        return node;
+    }
+
     private static object CompareFiles(string firstPath, Dictionary<string, System.Text.Json.JsonElement> options)
     {
         var secondPath = GetString(options, "second_path");
