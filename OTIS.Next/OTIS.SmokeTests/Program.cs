@@ -21,7 +21,7 @@ try
           parsedPaths[0] == "C:\\datos\\CDR, diciembre.csv" &&
           parsedPaths[1] == "C:\\datos\\CDR; enero.csv",
           "Interfaz: preservar comas y punto y coma dentro de rutas de Windows");
-    var parsedNumbers = MultiValueInput.Parse("A, B; C\\nD");
+    var parsedNumbers = MultiValueInput.Parse(string.Join(Environment.NewLine, new[] { "A, B; C", "D" }));
     Check(parsedNumbers.SequenceEqual(new[] { "A", "B", "C", "D" }),
           "Interfaz: conservar separadores para listas de números y campos");
 
