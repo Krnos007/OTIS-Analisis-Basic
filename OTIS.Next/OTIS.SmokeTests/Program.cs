@@ -145,6 +145,13 @@ try
 
 
     // Cobertura sintética del contrato público de las 14 operaciones del motor.
+    var operationsCsv = Path.Combine(root, "operations.csv");
+    File.WriteAllText(operationsCsv,
+        "Origen;Destino;Fecha;Duración;Tipo;Mensaje;Dirección;Número;Antena;Provincia;Municipio\n" +
+        "+12025550100;+12025550199;2026-12-30 10:30:00;30;SMS;hola;outgoing;+12025550100;CELL-1;Pinar;Centro\n" +
+        "+12025550101;+12025550199;2026-12-30 10:30:00;20;SMS;hola dos;incoming;+12025550101;CELL-1;Pinar;Centro\n" +
+        "+12025550199;+12025550101;2026-12-30 10:30:00;10;CDR;;outgoing;+12025550199;CELL-2;Pinar;Centro\n");
+
     var batchRead = JsonSerializer.SerializeToElement(Operations.ExecuteMany("read_records", new[] { csv, operationsCsv }, null, Options("{}")));
     Check(batchRead.GetProperty("input_file_count").GetInt32() == 2, "Lotes: registrar dos archivos de entrada");
     Check(batchRead.GetProperty("input_record_count").GetInt32() == 5 &&
@@ -153,13 +160,6 @@ try
     var batchSummary = JsonSerializer.SerializeToElement(Operations.ExecuteMany("summary_cdr", new[] { csv, operationsCsv }, null, Options("{}")));
     Check(batchSummary.GetProperty("valid_communications").GetInt32() == 5,
           "Lotes: ejecutar estadísticas CDR sobre todos los archivos seleccionados");
-
-    var operationsCsv = Path.Combine(root, "operations.csv");
-    File.WriteAllText(operationsCsv,
-        "Origen;Destino;Fecha;Duración;Tipo;Mensaje;Dirección;Número;Antena;Provincia;Municipio\n" +
-        "+12025550100;+12025550199;2026-12-30 10:30:00;30;SMS;hola;outgoing;+12025550100;CELL-1;Pinar;Centro\n" +
-        "+12025550101;+12025550199;2026-12-30 10:30:00;20;SMS;hola dos;incoming;+12025550101;CELL-1;Pinar;Centro\n" +
-        "+12025550199;+12025550101;2026-12-30 10:30:00;10;CDR;;outgoing;+12025550199;CELL-2;Pinar;Centro\n");
 
     JsonElement Op(string name, string optionsJson = "{}") =>
         JsonSerializer.SerializeToElement(Operations.Execute(name, operationsCsv, null, Options(optionsJson)));
