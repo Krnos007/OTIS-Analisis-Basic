@@ -142,6 +142,7 @@ public sealed class MainForm : Form
         fileBody.Controls.Add(_fileList, 0, 0);
         var dropText = new Label { Text = "ARRASTRA Y SUELTA AQUÍ\n\nCSV  ·  XLSX  ·  XLSM\n\nO pulsa «Añadir archivos»", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 10, FontStyle.Bold), Padding = new Padding(8) };
         _dropZone.Controls.Add(dropText);
+        ConfigureDropTarget(dropText);
         fileBody.Controls.Add(_dropZone, 1, 0);
         inputLayout.Controls.Add(fileBody, 0, 1);
         inputGroup.Controls.Add(inputLayout);
@@ -222,7 +223,7 @@ public sealed class MainForm : Form
                 AddTextOption("limit", "Máximo de resultados (1–10000)", "1000");
                 break;
             case "compare_files":
-                AddTextOption("second_path", "Ruta del segundo archivo", "", true);
+                AddTextOption("second_path", "Segundo archivo (si no está en la cola)", "", false);
                 AddTextOption("first_sheet", "Hoja del primer archivo (opcional)", "");
                 AddTextOption("second_sheet", "Hoja del segundo archivo (opcional)", "");
                 break;
@@ -409,7 +410,17 @@ public sealed class MainForm : Form
                 options = doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal);
             }
             else options = BuildOptionsFromForm();
-            OperationOptionsValidator.Validate((string?)_operation.SelectedValue ?? "read_records", options);
+            var selectedOperation = (string?)_operation.SelectedValue ?? "read_records";
+            if (selectedOperation == "compare_files" &&
+                (!options.TryGetValue("second_path", out var secondPathValue) ||
+                 secondPathValue.ValueKind != JsonValueKind.String ||
+                 string.IsNullOrWhiteSpace(secondPathValue.GetString())) &&
+                _inputFiles.Count >= 2)
+            {
+                using var secondPathDocument = JsonDocument.Parse(JsonSerializer.Serialize(_inputFiles[1]));
+                options["second_path"] = secondPathDocument.RootElement.Clone();
+            }
+            OperationOptionsValidator.Validate(selectedOperation, options);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException)
         {
@@ -482,10 +493,27 @@ public sealed class MainForm : Form
         _collectionSelector.Enabled = ordered.Count > 0;
         if (ordered.Count == 0)
         {
-            var emptyTable = new DataTable();
-            emptyTable.Columns.Add("Resultado", typeof(string));
-            emptyTable.Rows.Add("No hay colecciones tabulares; consulte la pestaña JSON.");
-            _grid.DataSource = emptyTable;
+            var summaryTable = new DataTable();
+            summaryTable.Columns.Add("Indicador", typeof(string));
+            summaryTable.Columns.Add("Valor", typeof(string));
+            if (json.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in json.EnumerateObject())
+                {
+                    if (property.Value.ValueKind is JsonValueKind.Array or JsonValueKind.Object or JsonValueKind.Null)
+                        continue;
+                    summaryTable.Rows.Add(property.Name, property.Value.ToString());
+                }
+                if (json.TryGetProperty("input_record_count", out var inputCount) &&
+                    inputCount.ValueKind == JsonValueKind.Number && inputCount.GetInt32() == 0)
+                    summaryTable.Rows.Add("Diagnóstico", "Los archivos se abrieron, pero no se detectaron filas de datos. Comprueba la hoja y la fila de encabezados.");
+                else if (json.TryGetProperty("coincidence_count", out var coincidences) &&
+                    coincidences.ValueKind == JsonValueKind.Number && coincidences.GetInt32() == 0)
+                    summaryTable.Rows.Add("Diagnóstico", "No se encontraron coincidencias con los parámetros y filtros actuales.");
+            }
+            if (summaryTable.Rows.Count == 0)
+                summaryTable.Rows.Add("Resultado", "No hay filas tabulares. Consulta el detalle JSON para ver métricas y advertencias.");
+            _grid.DataSource = summaryTable;
             UpdateRowCount();
             UpdateSourceButton();
             return;
