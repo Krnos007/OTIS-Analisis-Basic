@@ -9,6 +9,7 @@ internal static class Program
 
         var initialFile = args.Length > 0 ? args[0] : null;
         var initialSheet = args.Length > 1 ? args[1] : null;
-        Application.Run(new MainForm(initialFile, initialSheet));
+        var initialOperation = args.Length > 2 ? args[2] : null;
+        Application.Run(new MainForm(initialFile, initialSheet, initialOperation));
     }
 }
