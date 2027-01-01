@@ -33,6 +33,11 @@ public static class Operations
         Dictionary<string, System.Text.Json.JsonElement>? options)
     {
         options ??= new();
+        if (operation == "compare_files" && !options.ContainsKey("second_path") && paths.Count >= 2)
+        {
+            using var secondPathDocument = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(paths[1]));
+            options["second_path"] = secondPathDocument.RootElement.Clone();
+        }
         OperationOptionsValidator.Validate(operation, options);
         if (paths.Count == 0) throw new ArgumentException("Seleccione al menos un archivo de entrada.");
         if (paths.Count > 100) throw new ArgumentException("OTIS admite hasta 100 archivos por ejecución.");
