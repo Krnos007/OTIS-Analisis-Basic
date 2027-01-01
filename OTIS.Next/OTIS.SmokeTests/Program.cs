@@ -105,7 +105,9 @@ try
     var ribbonDocument = XDocument.Parse(ribbonXml);
     XNamespace ribbonNs = "http://schemas.microsoft.com/office/2009/07/customui";
     Check(ribbonDocument.Descendants(ribbonNs + "tab").Any(x => (string?)x.Attribute("label") == "OTIS"), "Excel-DNA: pestaña Ribbon OTIS");
-    Check(ribbonDocument.Descendants(ribbonNs + "button").Count() == 3, "Excel-DNA: tres botones de la pestaña OTIS");
+    Check(ribbonDocument.Descendants(ribbonNs + "button").Count() == 17, "Excel-DNA: botones de inicio, ayuda y los 14 módulos");
+    Check(ribbonDocument.Descendants(ribbonNs + "menu").Any(x => (string?)x.Attribute("id") == "menuOtisModules"), "Excel-DNA: menú de módulos en la cinta");
+    Check(ribbonDocument.Descendants(ribbonNs + "button").Count(x => (string?)x.Attribute("onAction") == "OnLaunchModule") == 14, "Excel-DNA: callback para los 14 módulos");
     Check(ribbonDocument.Descendants(ribbonNs + "button").Any(x => (string?)x.Attribute("onAction") == "OnAnalyzeActiveWorkbook"), "Excel-DNA: acción para analizar el libro activo");
     Check(OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.xlsx"), "Excel-DNA: admitir libros XLSX");
     Check(OtisRibbon.IsSupportedWorkbookPath(@"C:\datos\libro.xlsm"), "Excel-DNA: admitir libros XLSM");
@@ -143,6 +145,15 @@ try
 
 
     // Cobertura sintética del contrato público de las 14 operaciones del motor.
+    var batchRead = JsonSerializer.SerializeToElement(Operations.ExecuteMany("read_records", new[] { csv, operationsCsv }, null, Options("{}")));
+    Check(batchRead.GetProperty("input_file_count").GetInt32() == 2, "Lotes: registrar dos archivos de entrada");
+    Check(batchRead.GetProperty("input_record_count").GetInt32() == 5 &&
+          batchRead.GetProperty("row_count").GetInt32() == 5,
+          "Lotes: leer y combinar registros de varios archivos sin perder filas");
+    var batchSummary = JsonSerializer.SerializeToElement(Operations.ExecuteMany("summary_cdr", new[] { csv, operationsCsv }, null, Options("{}")));
+    Check(batchSummary.GetProperty("valid_communications").GetInt32() == 5,
+          "Lotes: ejecutar estadísticas CDR sobre todos los archivos seleccionados");
+
     var operationsCsv = Path.Combine(root, "operations.csv");
     File.WriteAllText(operationsCsv,
         "Origen;Destino;Fecha;Duración;Tipo;Mensaje;Dirección;Número;Antena;Provincia;Municipio\n" +
