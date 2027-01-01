@@ -95,7 +95,9 @@ public sealed class OtisRibbon : ExcelRibbon
         };
         try
         {
-            var context = GetActiveWorkbookContext();
+            // A module must remain launchable even when the active workbook is unsaved or unsupported.
+            // In that case OTIS opens normally and the user can select files in Desktop.
+            var context = GetOptionalActiveWorkbookContext();
             LaunchDesktop(context.Path, context.Sheet, operation);
         }
         catch (Exception ex)
@@ -128,6 +130,12 @@ public sealed class OtisRibbon : ExcelRibbon
             throw new InvalidOperationException("El libro activo debe estar guardado como XLSX, XLSM o CSV.");
         var sheetName = Convert.ToString(excel.ActiveSheet?.Name);
         return (workbookPath, sheetName);
+    }
+
+    private static (string? Path, string? Sheet) GetOptionalActiveWorkbookContext()
+    {
+        try { return GetActiveWorkbookContext(); }
+        catch (InvalidOperationException) { return (null, null); }
     }
 
     private static void LaunchDesktop(string? workbookPath, string? sheetName, string? operation)
