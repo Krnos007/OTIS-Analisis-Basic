@@ -28,7 +28,10 @@ def test_desktop_exposes_all_current_engine_operations():
 
 def test_desktop_runs_engine_locally_and_exports_json():
     ui = (NEXT / "OTIS.Desktop" / "MainForm.cs").read_text(encoding="utf-8")
-    assert "Operations.Execute(operation, path, sheet, options)" in ui
+    assert "Operations.ExecuteMany(operation, paths, sheet, options)" in ui
+    assert "public static object ExecuteMany(" in operations
+    assert "Multiselect = true" in ui
+    assert "ConfigureDropTarget" in ui
     assert "Task.Run" in ui
     assert "SaveFileDialog" in ui
     assert "File.WriteAllText" in ui
