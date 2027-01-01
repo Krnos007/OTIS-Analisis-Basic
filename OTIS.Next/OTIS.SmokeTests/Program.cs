@@ -213,6 +213,24 @@ try
     Check(contactsOp.GetProperty("counts").GetProperty("shared_contacts").GetInt32() == 1, "Operaciones: common_contacts");
     var graphOp = Op("relationship_graph", """{"subject_numbers":["+12025550100","+12025550101"],"max_levels":3}""");
     Check(graphOp.GetProperty("directed_edges").GetArrayLength() >= 2, "Operaciones: relationship_graph");
+
+    var graphDatesCsv = Path.Combine(root, "graph_dates.csv");
+    File.WriteAllText(graphDatesCsv,
+        "Origen;Destino;Fecha\n" +
+        "A;C;2026-12-30 10:00:00\n" +
+        "A;C;2026-12-30 11:00:00\n" +
+        "A;C;04/05/2026\n");
+    var graphDates = JsonSerializer.SerializeToElement(RelationshipGraph.Analyze(
+        FileReader.Read(graphDatesCsv), new[] { "A", "B" }));
+    var graphDateEdge = graphDates.GetProperty("directed_edges").EnumerateArray()
+        .Single(x => x.GetProperty("origin").GetString() == "A" && x.GetProperty("destination").GetString() == "C");
+    Check(graphDateEdge.GetProperty("record_count").GetInt32() == 3 &&
+          graphDateEdge.GetProperty("sources").GetArrayLength() == 3,
+        "Grafo: conservar recuento y procedencia al calcular fechas incrementalmente");
+    Check(graphDateEdge.GetProperty("first_seen").GetString() == "2026-12-30T10:00:00.0000000" &&
+          graphDateEdge.GetProperty("last_seen").GetString() == "2026-12-30T11:00:00.0000000",
+        "Grafo: calcular primera y última observación sin almacenar todos los eventos");
+
     var compareFilesOp = JsonSerializer.SerializeToElement(Operations.Execute("compare_files", operationsCsv, null,
         Options(JsonSerializer.Serialize(new Dictionary<string, string> { ["second_path"] = csv }))));
     Check(compareFilesOp.GetProperty("count_a").GetInt32() == 3, "Operaciones: compare_files");
