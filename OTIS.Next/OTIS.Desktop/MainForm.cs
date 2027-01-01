@@ -7,7 +7,11 @@ namespace OTIS.Desktop;
 
 public sealed class MainForm : Form
 {
-    private readonly TextBox _file = new() { Dock = DockStyle.Fill, ReadOnly = true };
+    private readonly TextBox _file = new() { Dock = DockStyle.Fill, ReadOnly = true, PlaceholderText = "Añade archivos CSV, XLSX o XLSM…" };
+    private readonly List<string> _inputFiles = [];
+    private readonly ListBox _fileList = new() { Dock = DockStyle.Fill, IntegralHeight = false, HorizontalScrollbar = true };
+    private readonly Panel _dropZone = new() { Dock = DockStyle.Fill, AllowDrop = true, BorderStyle = BorderStyle.FixedSingle, MinimumSize = new Size(220, 86) };
+    private readonly ComboBox _themeSelector = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
     private readonly TextBox _sheet = new() { Width = 180, PlaceholderText = "Nombre de hoja (opcional)" };
     private readonly ComboBox _operation = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly ComboBox _collectionSelector = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
@@ -41,7 +45,7 @@ public sealed class MainForm : Form
         new("normalize_phones", "Normalizar teléfonos"), new("validate_records", "Validar registros")
     ];
 
-    public MainForm(string? initialFilePath = null, string? initialSheetName = null)
+    public MainForm(string? initialFilePath = null, string? initialSheetName = null, string? initialOperationName = null)
     {
         Text = "OTIS Análisis Basic — versión de desarrollo";
         Width = 1180; Height = 780; MinimumSize = new Size(900, 600);
@@ -50,7 +54,15 @@ public sealed class MainForm : Form
         _operation.DataSource = OperationsList.ToList();
         _operation.DisplayMember = "Label";
         _operation.ValueMember = "Name";
+        if (!string.IsNullOrWhiteSpace(initialOperationName) && OperationsList.Any(x => x.Name == initialOperationName))
+            _operation.SelectedValue = initialOperationName;
         _operation.SelectedIndexChanged += (_, _) => BuildParameterControls();
+        _themeSelector.Items.AddRange(new object[] { "Claro", "Oscuro", "Azul profesional", "Grafito" });
+        _themeSelector.SelectedItem = LoadThemePreference();
+        _themeSelector.SelectedIndexChanged += (_, _) => ApplyTheme(_themeSelector.SelectedItem?.ToString() ?? "Claro", save: true);
+        _fileList.SelectedIndexChanged += (_, _) => UpdateFileActions();
+        ConfigureDropTarget(_dropZone);
+        ConfigureDropTarget(_fileList);
         _collectionSelector.SelectedIndexChanged += (_, _) => DisplaySelectedCollection();
         _advancedMode.CheckedChanged += (_, _) =>
         {
@@ -66,13 +78,14 @@ public sealed class MainForm : Form
         _grid.SelectionChanged += (_, _) => UpdateSourceButton();
         _filter.TextChanged += (_, _) => ApplyGridFilter();
         _grid.CellDoubleClick += (_, e) => ShowSourceLocation(e.RowIndex);
+        ApplyTheme(_themeSelector.SelectedItem?.ToString() ?? "Claro", save: false);
 
         if (!string.IsNullOrWhiteSpace(initialFilePath))
         {
             var fullPath = Path.GetFullPath(initialFilePath);
             if (File.Exists(fullPath))
             {
-                _file.Text = fullPath;
+                AddFiles([fullPath]);
                 _sheet.Text = initialSheetName ?? "";
                 _status.Text = "Libro recibido desde Excel. Selecciona la operación y ejecuta el análisis local.";
                 Text = "OTIS Análisis Basic — " + Path.GetFileName(fullPath);
@@ -94,19 +107,45 @@ public sealed class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(root);
 
-        var heading = new Label { Text = "OTIS ANÁLISIS BASIC", Font = new Font("Segoe UI", 17, FontStyle.Bold), AutoSize = true, Padding = new Padding(0, 0, 0, 8) };
-        root.Controls.Add(heading, 0, 0);
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var heading = new Label { Text = "OTIS ANÁLISIS BASIC", Font = new Font("Segoe UI", 19, FontStyle.Bold), AutoSize = true, Padding = new Padding(0, 0, 0, 2) };
+        var headingStack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
+        headingStack.Controls.Add(heading);
+        headingStack.Controls.Add(new Label { Text = "Plataforma local de análisis y trazabilidad de datos", AutoSize = true, ForeColor = SystemColors.GrayText });
+        header.Controls.Add(headingStack, 0, 0);
+        var themePanel = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false, Padding = new Padding(0, 8, 0, 0) };
+        themePanel.Controls.Add(new Label { Text = "Apariencia", AutoSize = true, Padding = new Padding(0, 6, 6, 0) });
+        themePanel.Controls.Add(_themeSelector);
+        header.Controls.Add(themePanel, 1, 0);
+        root.Controls.Add(header, 0, 0);
 
-        var source = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 3, AutoSize = true };
-        source.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        source.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        source.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        source.Controls.Add(_file, 0, 0);
-        var browse = new Button { Text = "Abrir Excel / CSV…", AutoSize = true };
+        var inputGroup = new GroupBox { Text = " 1 · ARCHIVOS DE ENTRADA ", Dock = DockStyle.Fill, Padding = new Padding(10), MinimumSize = new Size(0, 160) };
+        var inputLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        inputLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        inputLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var fileToolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = false };
+        fileToolbar.Controls.Add(_file);
+        _file.Width = 430;
+        var browse = new Button { Text = "＋ Añadir archivos", AutoSize = true, Height = 34 };
         browse.Click += (_, _) => SelectFile();
-        source.Controls.Add(browse, 1, 0);
-        source.Controls.Add(_sheet, 2, 0);
-        root.Controls.Add(source, 0, 1);
+        var remove = new Button { Text = "Quitar seleccionado", AutoSize = true, Height = 34 };
+        remove.Click += (_, _) => RemoveSelectedFile();
+        var clear = new Button { Text = "Limpiar", AutoSize = true, Height = 34 };
+        clear.Click += (_, _) => { _inputFiles.Clear(); RefreshFileList(); ResetResultState(); };
+        fileToolbar.Controls.Add(browse); fileToolbar.Controls.Add(remove); fileToolbar.Controls.Add(clear);
+        inputLayout.Controls.Add(fileToolbar, 0, 0);
+        var fileBody = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(0, 6, 0, 0) };
+        fileBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+        fileBody.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        fileBody.Controls.Add(_fileList, 0, 0);
+        var dropText = new Label { Text = "ARRASTRA Y SUELTA AQUÍ\n\nCSV  ·  XLSX  ·  XLSM\n\nO pulsa «Añadir archivos»", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 10, FontStyle.Bold), Padding = new Padding(8) };
+        _dropZone.Controls.Add(dropText);
+        fileBody.Controls.Add(_dropZone, 1, 0);
+        inputLayout.Controls.Add(fileBody, 0, 1);
+        inputGroup.Controls.Add(inputLayout);
+        root.Controls.Add(inputGroup, 0, 1);
 
         var config = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(0, 8, 0, 8) };
         config.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -269,15 +308,95 @@ public sealed class MainForm : Form
 
     private void SelectFile()
     {
-        using var dialog = new OpenFileDialog { Filter = "Archivos compatibles|*.csv;*.xlsx;*.xlsm|CSV|*.csv|Libros Excel|*.xlsx;*.xlsm", CheckFileExists = true };
-        if (dialog.ShowDialog(this) == DialogResult.OK) { _file.Text = dialog.FileName; _output.Clear(); _lastJson = null; _save.Enabled = false; _exportExcel.Enabled = false; _openSource.Enabled = false; _navigateExcel.Enabled = false; _grid.DataSource = null; _rowCount.Text = "0 filas"; }
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Seleccionar archivos para OTIS",
+            Filter = "Archivos compatibles|*.csv;*.xlsx;*.xlsm|CSV|*.csv|Libros Excel|*.xlsx;*.xlsm",
+            CheckFileExists = true,
+            Multiselect = true
+        };
+        if (dialog.ShowDialog(this) == DialogResult.OK) AddFiles(dialog.FileNames);
+    }
+
+    private void AddFiles(IEnumerable<string> paths)
+    {
+        var added = 0;
+        foreach (var candidate in paths)
+        {
+            if (string.IsNullOrWhiteSpace(candidate) || !File.Exists(candidate)) continue;
+            var full = Path.GetFullPath(candidate);
+            var extension = Path.GetExtension(full);
+            if (!extension.Equals(".csv", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase)) continue;
+            if (_inputFiles.Contains(full, StringComparer.OrdinalIgnoreCase)) continue;
+            if (_inputFiles.Count >= 100) break;
+            _inputFiles.Add(full);
+            added++;
+        }
+        RefreshFileList();
+        if (added > 0) ResetResultState();
+        _status.Text = added > 0
+            ? $"Se añadieron {added} archivo(s). Total en la cola: {_inputFiles.Count}."
+            : _inputFiles.Count == 0 ? "Arrastra archivos CSV/XLSX/XLSM o pulsa Añadir archivos." : "No se añadieron archivos nuevos.";
+    }
+
+    private void RefreshFileList()
+    {
+        _fileList.BeginUpdate();
+        _fileList.Items.Clear();
+        foreach (var path in _inputFiles) _fileList.Items.Add(path);
+        _fileList.EndUpdate();
+        _file.Text = _inputFiles.Count switch
+        {
+            0 => "No hay archivos seleccionados",
+            1 => _inputFiles[0],
+            _ => $"{_inputFiles.Count} archivos listos para procesar"
+        };
+        UpdateFileActions();
+    }
+
+    private void UpdateFileActions()
+    {
+        // The list selection is intentionally kept visible for predictable file removal.
+    }
+
+    private void RemoveSelectedFile()
+    {
+        if (_fileList.SelectedItem is string selected)
+        {
+            _inputFiles.RemoveAll(x => string.Equals(x, selected, StringComparison.OrdinalIgnoreCase));
+            RefreshFileList();
+            ResetResultState();
+        }
+    }
+
+    private void ConfigureDropTarget(Control target)
+    {
+        target.AllowDrop = true;
+        target.DragEnter += (_, e) =>
+        {
+            if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy;
+            else e.Effect = DragDropEffects.None;
+        };
+        target.DragDrop += (_, e) =>
+        {
+            if (e.Data?.GetData(DataFormats.FileDrop) is string[] dropped) AddFiles(dropped);
+        };
+    }
+
+    private void ResetResultState()
+    {
+        _output.Clear(); _lastJson = null; _save.Enabled = false; _exportExcel.Enabled = false;
+        _openSource.Enabled = false; _navigateExcel.Enabled = false; _grid.DataSource = null;
+        _collectionSelector.DataSource = null; _resultCollections.Clear(); _rowCount.Text = "0 filas";
     }
 
     private async Task RunAnalysisAsync()
     {
-        if (string.IsNullOrWhiteSpace(_file.Text) || !File.Exists(_file.Text))
+        if (_inputFiles.Count == 0)
         {
-            MessageBox.Show(this, "Seleccione primero un archivo CSV o Excel válido.", "OTIS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "Añade al menos un archivo CSV, XLSX o XLSM. Puedes seleccionar varios o arrastrarlos al área de entrada.", "OTIS", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         Dictionary<string, JsonElement> options;
@@ -303,9 +422,9 @@ public sealed class MainForm : Form
         try
         {
             var operation = (string?)_operation.SelectedValue ?? "read_records";
-            var path = _file.Text;
+            var paths = _inputFiles.ToArray();
             var sheet = string.IsNullOrWhiteSpace(_sheet.Text) ? null : _sheet.Text.Trim();
-            var result = await Task.Run(() => Operations.Execute(operation, path, sheet, options));
+            var result = await Task.Run(() => Operations.ExecuteMany(operation, paths, sheet, options));
             _lastJson = JsonSerializer.Serialize(new { status = "ok", operation, result }, new JsonSerializerOptions { WriteIndented = true });
             _output.Text = _lastJson;
             PopulateResultGrid(result);
@@ -600,7 +719,7 @@ public sealed class MainForm : Form
             {
                 new[] { "Aplicación", "OTIS Análisis Basic" },
                 new[] { "Operación", Convert.ToString(_operation.SelectedValue) ?? "" },
-                new[] { "Archivo de entrada", _file.Text },
+                new[] { "Archivos de entrada", string.Join(" | ", _inputFiles) },
                 new[] { "Hoja solicitada", _sheet.Text },
                 new[] { "Fecha de exportación", DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz") },
                 new[] { "Filas visibles exportadas", visibleRows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) },
@@ -610,6 +729,7 @@ public sealed class MainForm : Form
             };
             var selectedCollection = Convert.ToString(_collectionSelector.SelectedValue) ?? "";
             summaryRows.Insert(2, new[] { "Conjunto de resultados", selectedCollection });
+            summaryRows.Insert(3, new[] { "Cantidad de archivos", _inputFiles.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) });
             var provenanceRows = new List<IReadOnlyList<string>>();
             for (var index = 0; index < visibleRows.Count; index++)
             {
@@ -646,6 +766,83 @@ public sealed class MainForm : Form
             new KeyValuePair<string, string?>(cell.OwningColumn?.Name ?? "",
                 Convert.ToString(cell.Value, System.Globalization.CultureInfo.InvariantCulture)));
         return ProvenanceExtractor.Extract(cells);
+    }
+
+
+    private static string LoadThemePreference()
+    {
+        try
+        {
+            var path = Path.Combine(Application.UserAppDataPath, "preferences.json");
+            if (File.Exists(path))
+            {
+                using var document = JsonDocument.Parse(File.ReadAllText(path));
+                var theme = document.RootElement.TryGetProperty("theme", out var value) ? value.GetString() : null;
+                if (theme is "Claro" or "Oscuro" or "Azul profesional" or "Grafito") return theme;
+            }
+        }
+        catch { }
+        return "Azul profesional";
+    }
+
+    private void ApplyTheme(string theme, bool save = false)
+    {
+        var palette = theme switch
+        {
+            "Oscuro" => (Back: Color.FromArgb(30, 34, 42), Panel: Color.FromArgb(39, 45, 55), Fore: Color.FromArgb(235, 239, 245), Accent: Color.FromArgb(75, 145, 220), Grid: Color.FromArgb(34, 40, 49)),
+            "Grafito" => (Back: Color.FromArgb(43, 45, 48), Panel: Color.FromArgb(55, 58, 62), Fore: Color.FromArgb(240, 240, 240), Accent: Color.FromArgb(190, 145, 75), Grid: Color.FromArgb(48, 50, 54)),
+            "Claro" => (Back: Color.FromArgb(246, 248, 251), Panel: Color.White, Fore: Color.FromArgb(35, 43, 55), Accent: Color.FromArgb(35, 105, 175), Grid: Color.White),
+            _ => (Back: Color.FromArgb(235, 241, 248), Panel: Color.White, Fore: Color.FromArgb(30, 48, 68), Accent: Color.FromArgb(24, 83, 135), Grid: Color.White)
+        };
+        BackColor = palette.Back;
+        ForeColor = palette.Fore;
+        void Paint(Control parent)
+        {
+            foreach (Control control in parent.Controls)
+            {
+                control.ForeColor = palette.Fore;
+                control.BackColor = control is GroupBox or Panel or TableLayoutPanel or FlowLayoutPanel or TabPage
+                    ? palette.Panel : palette.Back;
+                if (control is Button button)
+                {
+                    button.FlatStyle = FlatStyle.Flat;
+                    button.FlatAppearance.BorderSize = 0;
+                    button.BackColor = palette.Accent;
+                    button.ForeColor = Color.White;
+                    button.Padding = new Padding(10, 5, 10, 5);
+                    button.Cursor = Cursors.Hand;
+                }
+                else if (control is DataGridView grid)
+                {
+                    grid.BackgroundColor = palette.Grid;
+                    grid.DefaultCellStyle.BackColor = palette.Grid;
+                    grid.DefaultCellStyle.ForeColor = palette.Fore;
+                    grid.DefaultCellStyle.SelectionBackColor = palette.Accent;
+                    grid.DefaultCellStyle.SelectionForeColor = Color.White;
+                    grid.ColumnHeadersDefaultCellStyle.BackColor = palette.Panel;
+                    grid.ColumnHeadersDefaultCellStyle.ForeColor = palette.Fore;
+                    grid.EnableHeadersVisualStyles = false;
+                    grid.GridColor = palette.Back;
+                }
+                else if (control is TextBox or ListBox or ComboBox)
+                {
+                    control.BackColor = palette.Panel;
+                    control.ForeColor = palette.Fore;
+                }
+                if (control.HasChildren) Paint(control);
+            }
+        }
+        Paint(this);
+        if (save)
+        {
+            try
+            {
+                Directory.CreateDirectory(Application.UserAppDataPath);
+                File.WriteAllText(Path.Combine(Application.UserAppDataPath, "preferences.json"),
+                    JsonSerializer.Serialize(new { theme }), new System.Text.UTF8Encoding(false));
+            }
+            catch { }
+        }
     }
 
     private void SaveResult()
