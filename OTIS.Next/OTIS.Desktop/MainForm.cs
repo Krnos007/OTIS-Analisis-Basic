@@ -461,6 +461,7 @@ public sealed class MainForm : Form
         var operation = _operation.SelectedValue as string ?? "";
         string[] preferred = operation switch
         {
+            _ when _resultCollections.ContainsKey("import_diagnostics") => ["import_diagnostics", "records", "results", "matches"],
             "relationship_graph" => ["directed_edges", "routes_between_subjects"],
             "common_contacts" => ["shared_contacts", "exclusive_contacts", "contacts_by_subject", "direct_subject_communications"],
             "summary_locations" => ["frequency_by_antenna", "frequency_by_area", "frequency_by_number", "activity_by_day"],
@@ -483,7 +484,10 @@ public sealed class MainForm : Form
                 return index < 0 ? int.MaxValue : index;
             })
             .ThenBy(path => path, StringComparer.Ordinal)
-            .Select(path => new ResultCollectionChoice(path, path.Replace('.', ' ')))
+            .Select(path => new ResultCollectionChoice(path,
+                path.Equals("import_diagnostics", StringComparison.Ordinal)
+                    ? "Diagnóstico de importación (por archivo)"
+                    : path.Replace('.', ' ')))
             .ToList();
 
         _collectionSelector.DataSource = null;
@@ -491,6 +495,8 @@ public sealed class MainForm : Form
         _collectionSelector.ValueMember = nameof(ResultCollectionChoice.Path);
         _collectionSelector.DataSource = ordered;
         _collectionSelector.Enabled = ordered.Count > 0;
+        if (ordered.Count > 0 && ordered[0].Path == "import_diagnostics")
+            _status.Text = "Importación revisada. Selecciona «Diagnóstico de importación (por archivo)» para ver encabezados y campos reconocidos.";
         if (ordered.Count == 0)
         {
             var summaryTable = new DataTable();
