@@ -504,12 +504,23 @@ public sealed class MainForm : Form
                         continue;
                     summaryTable.Rows.Add(property.Name, property.Value.ToString());
                 }
-                if (json.TryGetProperty("input_record_count", out var inputCount) &&
-                    inputCount.ValueKind == JsonValueKind.Number && inputCount.GetInt32() == 0)
+                var hasInputCount = json.TryGetProperty("input_record_count", out var inputCount) &&
+                    inputCount.ValueKind == JsonValueKind.Number;
+                var inputRecords = hasInputCount ? inputCount.GetInt32() : -1;
+                if (inputRecords == 0)
                     summaryTable.Rows.Add("Diagnóstico", "Los archivos se abrieron, pero no se detectaron filas de datos. Comprueba la hoja y la fila de encabezados.");
+                else if (json.TryGetProperty("valid_communications", out var cdrCount) &&
+                    cdrCount.ValueKind == JsonValueKind.Number && cdrCount.GetInt32() == 0 && inputRecords > 0)
+                    summaryTable.Rows.Add("Diagnóstico", "Hay filas, pero no se identificaron CDR con los campos de origen y destino. Revisa los encabezados y su correspondencia.");
+                else if (json.TryGetProperty("total_sms", out var smsCount) &&
+                    smsCount.ValueKind == JsonValueKind.Number && smsCount.GetInt32() == 0 && inputRecords > 0)
+                    summaryTable.Rows.Add("Diagnóstico", "Hay filas, pero no se identificaron SMS. Comprueba el campo Tipo, Mensaje o la estructura del archivo.");
+                else if (json.TryGetProperty("location_records", out var locationCount) &&
+                    locationCount.ValueKind == JsonValueKind.Number && locationCount.GetInt32() == 0 && inputRecords > 0)
+                    summaryTable.Rows.Add("Diagnóstico", "No se encontraron campos de antena o coordenadas reconocibles en los registros.");
                 else if (json.TryGetProperty("coincidence_count", out var coincidences) &&
                     coincidences.ValueKind == JsonValueKind.Number && coincidences.GetInt32() == 0)
-                    summaryTable.Rows.Add("Diagnóstico", "No se encontraron coincidencias con los parámetros y filtros actuales.");
+                    summaryTable.Rows.Add("Diagnóstico", "No se encontraron coincidencias con los números, antenas y ventana temporal indicados.");
             }
             if (summaryTable.Rows.Count == 0)
                 summaryTable.Rows.Add("Resultado", "No hay filas tabulares. Consulta el detalle JSON para ver métricas y advertencias.");
