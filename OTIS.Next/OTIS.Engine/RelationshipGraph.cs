@@ -7,7 +7,8 @@ public static class RelationshipGraph
         public string Origin { get; init; } = "";
         public string Destination { get; init; } = "";
         public int Count { get; set; }
-        public List<DateTime?> Events { get; } = [];
+        public DateTime? FirstSeen { get; set; }
+        public DateTime? LastSeen { get; set; }
         public List<object> Sources { get; } = [];
     }
 
@@ -25,20 +26,23 @@ public static class RelationshipGraph
             var a = r.Normalized.GetValueOrDefault("origin")?.Trim(); var b = r.Normalized.GetValueOrDefault("destination")?.Trim();
             if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b) || a == b) continue;
             if (!edges.TryGetValue((a, b), out var edge)) edges[(a, b)] = edge = new Edge { Origin = a, Destination = b };
-            edge.Count++; edge.Events.Add(TemporalParsing.ParseDate(r));
+            edge.Count++;
+            var eventDate = TemporalParsing.ParseDate(r);
+            if (eventDate.HasValue)
+            {
+                if (!edge.FirstSeen.HasValue || eventDate.Value < edge.FirstSeen.Value) edge.FirstSeen = eventDate;
+                if (!edge.LastSeen.HasValue || eventDate.Value > edge.LastSeen.Value) edge.LastSeen = eventDate;
+            }
             edge.Sources.Add(new { source_file = r.SourceFile, source_sheet = r.SourceSheet, source_row = r.SourceRow });
             if (!adjacency.TryGetValue(a, out var next)) adjacency[a] = next = new SortedSet<string>(StringComparer.Ordinal);
             next.Add(b);
         }
         var edgeRows = edges.Values.OrderBy(x => x.Origin, StringComparer.Ordinal).ThenBy(x => x.Destination, StringComparer.Ordinal).Select(e =>
-        {
-            var dates = e.Events.Where(x => x.HasValue).Select(x => x!.Value).ToList();
-            return new { origin = e.Origin, destination = e.Destination, record_count = e.Count,
+            new { origin = e.Origin, destination = e.Destination, record_count = e.Count,
                 reciprocal = edges.ContainsKey((e.Destination, e.Origin)),
                 reverse_record_count = edges.GetValueOrDefault((e.Destination, e.Origin))?.Count ?? 0,
-                first_seen = dates.Count == 0 ? null : dates.Min().ToString("O"),
-                last_seen = dates.Count == 0 ? null : dates.Max().ToString("O"), sources = e.Sources };
-        }).ToList();
+                first_seen = e.FirstSeen?.ToString("O"),
+                last_seen = e.LastSeen?.ToString("O"), sources = e.Sources }).ToList();
         var routes = new List<object>(); var routeKeys = new HashSet<string>(StringComparer.Ordinal);
         var visits = 0; var truncated = false; var routesTruncated = false; var directRoutes = 0; var indirectRoutes = 0;
         foreach (var start in subjects.Order(StringComparer.Ordinal))
