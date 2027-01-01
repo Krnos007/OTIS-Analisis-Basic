@@ -63,6 +63,30 @@ try
     Check(Path.GetFullPath(csv) == records[0].SourceFile, "CSV: ruta absoluta de procedencia");
     Check(records[0].Normalized.GetValueOrDefault("origin") == "+12025550100", "CSV: normalización de encabezados");
 
+    // Encabezados CDR de operadores: alias inglés/español y campos geográficos no ambiguos.
+    var operatorCsv = Path.Combine(root, "operator-cdr.csv");
+    File.WriteAllText(operatorCsv,
+        "Calling Party;Called Party;Start Date;Start Time;Duration;Cell Site;Localidad;Location;Province;Latitude;Longitude\\n" +
+        "+12025550100;+12025550199;2026-12-30;10:30:00;65;CELL-9;Centro;Zona Norte;Pinar;22.4;-83.7\\n");
+    var operatorRecords = FileReader.Read(operatorCsv);
+    var operatorRecord = operatorRecords.Single();
+    Check(operatorRecord.Normalized.GetValueOrDefault("origin") == "+12025550100" &&
+          operatorRecord.Normalized.GetValueOrDefault("destination") == "+12025550199",
+          "CSV CDR operador: reconocer Calling Party y Called Party");
+    Check(operatorRecord.Normalized.GetValueOrDefault("antenna") == "CELL-9",
+          "CSV CDR operador: reconocer Cell Site como antena");
+    Check(operatorRecord.Normalized.GetValueOrDefault("municipality") == "Centro" &&
+          operatorRecord.Normalized.GetValueOrDefault("location") == "Zona Norte",
+          "CSV CDR operador: distinguir Localidad de Location");
+    Check(operatorRecord.Normalized.GetValueOrDefault("province") == "Pinar" &&
+          operatorRecord.Normalized.GetValueOrDefault("latitude") == "22.4" &&
+          operatorRecord.Normalized.GetValueOrDefault("longitude") == "-83.7",
+          "CSV CDR operador: normalizar provincia y coordenadas");
+    var operatorSummary = JsonSerializer.SerializeToElement(Operations.Execute("summary_cdr", operatorCsv, null, null));
+    Check(operatorSummary.GetProperty("valid_communications").GetInt32() == 1 &&
+          operatorSummary.GetProperty("first_date").GetString() == "2026-12-30 10:30:00",
+          "CSV CDR operador: combinar fecha/hora y producir estadística válida");
+
     var multiline = Path.Combine(root, "multiline.csv");
     File.WriteAllText(multiline, "id;nota\n1;\"primera línea\nsegunda línea\"\n2;normal\n", new UTF8Encoding(false));
     var multilineRecords = FileReader.Read(multiline);
