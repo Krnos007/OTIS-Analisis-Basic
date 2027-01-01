@@ -29,7 +29,7 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
-Name: "exceladdin"; Description: "Instalar y activar el complemento OTIS para Microsoft Excel"; GroupDescription: "Componentes opcionales:"; Flags: unchecked
+Name: "exceladdin"; Description: "Instalar y activar el complemento OTIS para Microsoft Excel"; GroupDescription: "Integración con Excel:"
 
 [Files]
 Source: "..\artifacts\OTIS-Complete\Desktop\OTIS.Desktop.exe"; DestDir: "{app}"; Flags: ignoreversion
