@@ -55,7 +55,7 @@ public static class Operations
             var secondRecords = FileReader.Read(secondPath, GetString(options, "second_sheet"));
             var comparison = FileSetOperations.Compare(firstRecords, secondRecords);
             var comparedPaths = new[] { firstPath, secondPath };
-            return AddBatchMetadata(comparison, comparedPaths, firstRecords.Count + secondRecords.Count);
+            return AddBatchMetadata(comparison, comparedPaths, firstRecords.Concat(secondRecords).ToList());
         }
 
         if (operation == "merge_files")
@@ -74,7 +74,7 @@ public static class Operations
             if (allPaths.Count > 100) throw new ArgumentException("La unión admite como máximo 100 archivos.");
             var sets = allPaths.Select((path, index) => (IReadOnlyList<SourceRecord>)FileReader.Read(path, index == 0 ? sheet : null)).ToList();
             var merged = FileSetOperations.Merge(sets);
-            return AddBatchMetadata(merged, allPaths, sets.Sum(x => x.Count));
+            return AddBatchMetadata(merged, allPaths, sets.SelectMany(x => x).ToList());
         }
 
         var records = paths.SelectMany(path => FileReader.Read(path, sheet)).ToList();
@@ -94,16 +94,39 @@ public static class Operations
             "relationship_graph" => RelationshipGraph.Analyze(records, GetStringArray(options, "subject_numbers"), GetInt(options, "max_levels", 3), GetInt(options, "max_routes", 5000), GetInt(options, "max_edge_visits", 200000)),
             _ => throw new ArgumentException($"Operación no compatible con procesamiento por lotes: {operation}")
         };
-        return AddBatchMetadata(result, paths, records.Count);
+        return AddBatchMetadata(result, paths, records);
     }
 
-    private static object AddBatchMetadata(object result, IReadOnlyList<string> paths, int recordCount)
+    private static object AddBatchMetadata(object result, IReadOnlyList<string> paths, IReadOnlyList<SourceRecord> records)
     {
         var node = System.Text.Json.JsonSerializer.SerializeToNode(result) as System.Text.Json.Nodes.JsonObject
             ?? new System.Text.Json.Nodes.JsonObject { ["result"] = System.Text.Json.JsonSerializer.SerializeToNode(result) };
         node["input_file_count"] = paths.Count;
-        node["input_record_count"] = recordCount;
+        node["input_record_count"] = records.Count;
         node["input_files"] = System.Text.Json.JsonSerializer.SerializeToNode(paths);
+        var diagnostics = paths.Select(path =>
+        {
+            var fileRecords = records.Where(record =>
+                string.Equals(Path.GetFullPath(record.SourceFile), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)).ToList();
+            var sample = fileRecords.FirstOrDefault();
+            var headers = sample?.OriginalHeaders ?? Array.Empty<string>();
+            var fields = sample?.Normalized.Keys.OrderBy(x => x, StringComparer.Ordinal).ToArray() ?? Array.Empty<string>();
+            var message = fileRecords.Count == 0
+                ? "No se detectaron filas de datos. El lector no puede inferir encabezados de un archivo sin registros."
+                : fields.Length == 0
+                    ? "Se leyeron filas, pero ningún encabezado coincide con los campos reconocidos por OTIS."
+                    : "Encabezados y campos normalizados detectados.";
+            return new
+            {
+                file = Path.GetFullPath(path),
+                record_count = fileRecords.Count,
+                sheet = sample?.SourceSheet,
+                original_headers = headers,
+                recognized_fields = fields,
+                diagnostic = message
+            };
+        }).ToArray();
+        node["import_diagnostics"] = System.Text.Json.JsonSerializer.SerializeToNode(diagnostics);
         return node;
     }
 

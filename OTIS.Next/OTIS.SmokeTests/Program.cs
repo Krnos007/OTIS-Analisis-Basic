@@ -203,6 +203,14 @@ try
     Check(batchRead.GetProperty("input_record_count").GetInt32() == 5 &&
           batchRead.GetProperty("row_count").GetInt32() == 5,
           "Lotes: leer y combinar registros de varios archivos sin perder filas");
+    var importDiagnostics = batchRead.GetProperty("import_diagnostics");
+    Check(importDiagnostics.GetArrayLength() == 2 &&
+          importDiagnostics[0].GetProperty("record_count").GetInt32() == 2,
+          "Diagnóstico de importación: informar conteo individual por archivo");
+    Check(importDiagnostics[0].GetProperty("original_headers").GetArrayLength() == 4 &&
+          importDiagnostics[0].GetProperty("recognized_fields").EnumerateArray().Any(x => x.GetString() == "origin") &&
+          importDiagnostics[0].GetProperty("recognized_fields").EnumerateArray().Any(x => x.GetString() == "destination"),
+          "Diagnóstico de importación: mostrar encabezados originales y campos reconocidos");
     var batchCompare = JsonSerializer.SerializeToElement(Operations.ExecuteMany("compare_files", new[] { csv, operationsCsv }, null, Options("{}")));
     Check(batchCompare.GetProperty("input_file_count").GetInt32() == 2,
         "Lotes: comparación de archivos toma ambos archivos de la cola sin parámetro adicional");
