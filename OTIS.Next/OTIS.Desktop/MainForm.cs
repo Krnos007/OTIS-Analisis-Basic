@@ -47,7 +47,7 @@ public sealed class MainForm : Form
 
     public MainForm(string? initialFilePath = null, string? initialSheetName = null, string? initialOperationName = null)
     {
-        Text = "OTIS Análisis Basic — versión de desarrollo";
+        Text = "OTIS Análisis Basic";
         Width = 1180; Height = 780; MinimumSize = new Size(900, 600);
         StartPosition = FormStartPosition.CenterScreen;
         BuildLayout();
