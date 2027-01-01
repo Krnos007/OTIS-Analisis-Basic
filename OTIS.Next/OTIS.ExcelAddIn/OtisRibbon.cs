@@ -150,10 +150,9 @@ public sealed class OtisRibbon : ExcelRibbon
             UseShellExecute = false,
             WorkingDirectory = installDirectory
         };
-        if (!string.IsNullOrWhiteSpace(workbookPath)) startInfo.ArgumentList.Add(workbookPath);
-        if (!string.IsNullOrWhiteSpace(sheetName)) startInfo.ArgumentList.Add(sheetName);
-        else if (!string.IsNullOrWhiteSpace(operation)) startInfo.ArgumentList.Add(string.Empty);
-        if (!string.IsNullOrWhiteSpace(operation)) startInfo.ArgumentList.Add(operation);
+        startInfo.ArgumentList.Add(workbookPath ?? string.Empty);
+        startInfo.ArgumentList.Add(sheetName ?? string.Empty);
+        startInfo.ArgumentList.Add(operation ?? string.Empty);
         Process.Start(startInfo);
     }
 
