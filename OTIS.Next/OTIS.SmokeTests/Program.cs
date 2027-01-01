@@ -152,11 +152,36 @@ try
         "+12025550101;+12025550199;2026-12-30 10:30:00;20;SMS;hola dos;incoming;+12025550101;CELL-1;Pinar;Centro\n" +
         "+12025550199;+12025550101;2026-12-30 10:30:00;10;CDR;;outgoing;+12025550199;CELL-2;Pinar;Centro\n");
 
+    var compareLocationsCsv = Path.Combine(root, "compare_locations.csv");
+    File.WriteAllText(compareLocationsCsv,
+        "Origen;Destino;Fecha;Tipo;Antena\n" +
+        "+12025550100;+12025550199;2026-12-30 10:00:00;CDR;CELL-A\n" +
+        "+12025550100;+12025550199;2026-12-30 11:00:00;CDR;CELL-A\n" +
+        "+12025550199;+12025550100;2026-12-30 10:30:00;CDR;CELL-A\n" +
+        "+12025550199;+12025550100;2026-12-30 11:31:00;CDR;CELL-A\n" +
+        "+12025550199;+12025550100;2026-12-30 10:00:00;CDR;CELL-B\n" +
+        "+12025550199;+12025550100;2026-12-30T10:00:00Z;CDR;CELL-A\n");
+
+    var locationMatches = JsonSerializer.SerializeToElement(LocationStatistics.Compare(
+        FileReader.Read(compareLocationsCsv), "+12025550100", "+12025550199", 30));
+    Check(locationMatches.GetProperty("coincidence_count").GetInt32() == 2,
+        "Comparación de antenas: índice temporal, antena, ventana inclusiva y DateTimeKind");
+    var matchRows = locationMatches.GetProperty("matches");
+    Check(matchRows[0].GetProperty("number_a").GetProperty("source_row").GetInt32() == 2 &&
+          matchRows[0].GetProperty("number_b").GetProperty("source_row").GetInt32() == 4 &&
+          matchRows[1].GetProperty("number_a").GetProperty("source_row").GetInt32() == 3 &&
+          matchRows[1].GetProperty("number_b").GetProperty("source_row").GetInt32() == 4,
+        "Comparación de antenas: preservar orden y procedencia de cada par coincidente");
+
+
     var batchRead = JsonSerializer.SerializeToElement(Operations.ExecuteMany("read_records", new[] { csv, operationsCsv }, null, Options("{}")));
     Check(batchRead.GetProperty("input_file_count").GetInt32() == 2, "Lotes: registrar dos archivos de entrada");
     Check(batchRead.GetProperty("input_record_count").GetInt32() == 5 &&
           batchRead.GetProperty("row_count").GetInt32() == 5,
           "Lotes: leer y combinar registros de varios archivos sin perder filas");
+    var batchCompare = JsonSerializer.SerializeToElement(Operations.ExecuteMany("compare_files", new[] { csv, operationsCsv }, null, Options("{}")));
+    Check(batchCompare.GetProperty("input_file_count").GetInt32() == 2,
+        "Lotes: comparación de archivos toma ambos archivos de la cola sin parámetro adicional");
     var batchSummary = JsonSerializer.SerializeToElement(Operations.ExecuteMany("summary_cdr", new[] { csv, operationsCsv }, null, Options("{}")));
     Check(batchSummary.GetProperty("valid_communications").GetInt32() == 5,
           "Lotes: ejecutar estadísticas CDR sobre todos los archivos seleccionados");
