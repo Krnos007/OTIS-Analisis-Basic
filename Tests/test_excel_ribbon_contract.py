@@ -38,7 +38,7 @@ def test_excel_ribbon_uses_excel_dna_custom_ui_entrypoint():
 def test_excel_addin_installer_task_is_selected_by_default_and_registered():
     installer = (ROOT / "installer" / "OTIS.iss").read_text(encoding="utf-8")
     workflow = (ROOT / ".github" / "workflows" / "windows-ci.yml").read_text(encoding="utf-8")
-    task = re.search(r'Name: "exceladdin";[^\\n]*', installer)
+    task = next((line for line in installer.splitlines() if 'Name: "exceladdin";' in line), None)
     assert task, "No existe la tarea opcional del complemento Excel"
     assert "unchecked" not in task.group(0).lower(), "El complemento Excel debe venir seleccionado por defecto"
     assert "procedure RegisterExcelAddIn" in installer
