@@ -43,8 +43,14 @@ public static class Operations
 
         if (operation == "compare_files")
         {
-            var comparison = Execute(operation, paths[0], sheet, options);
-            return AddBatchMetadata(comparison, paths, 0);
+            var firstPath = paths[0];
+            var secondPath = GetString(options, "second_path");
+            if (string.IsNullOrWhiteSpace(secondPath)) throw new ArgumentException("compare_files requiere un segundo archivo.");
+            var firstRecords = FileReader.Read(firstPath, GetString(options, "first_sheet") ?? sheet);
+            var secondRecords = FileReader.Read(secondPath, GetString(options, "second_sheet"));
+            var comparison = FileSetOperations.Compare(firstRecords, secondRecords);
+            var comparedPaths = new[] { firstPath, secondPath };
+            return AddBatchMetadata(comparison, comparedPaths, firstRecords.Count + secondRecords.Count);
         }
 
         if (operation == "merge_files")
