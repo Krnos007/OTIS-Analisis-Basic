@@ -48,3 +48,14 @@ def test_excel_addin_installer_task_is_selected_by_default_and_registered():
         "La prueba del instalador debe comprobar la selección predeterminada, "
         "no forzar manualmente la tarea Excel"
     )
+
+
+def test_module_launch_does_not_require_a_saved_supported_workbook():
+    ribbon = (ROOT / "OTIS.Next" / "OTIS.ExcelAddIn" / "OtisRibbon.cs").read_text(encoding="utf-8")
+    launch = ribbon.split("public void OnLaunchModule(IRibbonControl control)", 1)[1].split("public void OnOpenDesktop", 1)[0]
+    assert "GetOptionalActiveWorkbookContext()" in launch
+    assert "catch (InvalidOperationException)" in ribbon
+    assert "LaunchDesktop(context.Path, context.Sheet, operation)" in launch
+    # The explicit 'Analizar libro activo' command remains strict and must not silently drop the workbook.
+    analyze = ribbon.split("public void OnAnalyzeActiveWorkbook(IRibbonControl control)", 1)[1].split("public void OnLaunchModule", 1)[0]
+    assert "GetActiveWorkbookContext()" in analyze
