@@ -66,8 +66,8 @@ try
     // Encabezados CDR de operadores: alias inglés/español y campos geográficos no ambiguos.
     var operatorCsv = Path.Combine(root, "operator-cdr.csv");
     File.WriteAllText(operatorCsv,
-        "Calling Party;Called Party;Start Date;Start Time;Duration;Cell Site;Localidad;Location;Province;Latitude;Longitude\\n" +
-        "+12025550100;+12025550199;2026-12-30;10:30:00;65;CELL-9;Centro;Zona Norte;Pinar;22.4;-83.7\\n");
+        "Calling Party;Called Party;Start Date;Start Time;Duration;Cell Site;Localidad;Location;Province;Latitude;Longitude\n" +
+        "+12025550100;+12025550199;2026-12-30;10:30:00;65;CELL-9;Centro;Zona Norte;Pinar;22.4;-83.7\n");
     var operatorRecords = FileReader.Read(operatorCsv);
     var operatorRecord = operatorRecords.Single();
     Check(operatorRecord.Normalized.GetValueOrDefault("origin") == "+12025550100" &&
