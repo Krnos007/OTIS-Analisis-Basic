@@ -230,7 +230,7 @@ jobs:
           New-NetFirewallRule -DisplayName $ruleName -Direction Outbound -Action Block -Profile Any -RemoteAddress Any | Out-Null
           try {
             $installer = (Resolve-Path "artifacts/installer/Instalar_OTIS.exe").Path
-            $install = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=exceladdin" -Wait -PassThru
+            $install = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
             if ($install.ExitCode -ne 0) { throw "La instalación silenciosa terminó con código $($install.ExitCode)." }
 
             $appDir = Join-Path $env:ProgramFiles "OTIS Análisis Basic"
