@@ -20,20 +20,36 @@ public static class HeaderMap
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         var groups = new Dictionary<string, string[]>
         {
-            ["origin"] = ["origen", "origin", "a", "numero origen", "numero de origen", "numero a", "from", "calling number"],
-            ["destination"] = ["destino", "destination", "b", "numero destino", "numero de destino", "numero b", "to", "called number"],
-            ["date"] = ["fecha", "date", "fecha llamada", "fecha de llamada", "datetime", "fecha hora"],
-            ["time"] = ["hora", "time", "hora llamada"],
-            ["duration"] = ["duracion", "duration", "segundos", "duracion segundos", "duration seconds"],
-            ["type"] = ["tipo", "type", "servicio", "service"],
-            ["message"] = ["mensaje", "sms", "contenido", "message", "text"],
-            ["direction"] = ["direccion", "direction", "sentido", "in out"],
-            ["number"] = ["numero", "number", "msisdn", "abonado", "subscriber"],
-            ["province"] = ["provincia", "province", "estado", "state"],
-            ["municipality"] = ["municipio", "municipality", "localidad"],
-            ["lac"] = ["lac", "location area code"],
-            ["antenna"] = ["antena", "celda", "cell id", "ci", "cell"],
-            ["location"] = ["ubicacion", "location", "area", "localidad"],
+            ["origin"] = [
+                "origen", "origin", "a", "numero origen", "numero de origen", "numero a", "from", "calling number",
+                "calling party", "a party", "numero llamante", "teléfono origen", "telefono origen",
+                "msisdn a", "msisdn-a", "calling msisdn", "caller number", "caller"
+            ],
+            ["destination"] = [
+                "destino", "destination", "b", "numero destino", "numero de destino", "numero b", "to", "called number",
+                "called party", "b party", "numero llamado", "teléfono destino", "telefono destino",
+                "msisdn b", "msisdn-b", "called msisdn", "callee number", "callee"
+            ],
+            ["date"] = [
+                "fecha", "date", "fecha llamada", "fecha de llamada", "datetime", "fecha hora",
+                "start date", "call date", "date of call", "fecha de inicio", "fecha inicio",
+                "fecha del evento", "event date", "call start date"
+            ],
+            ["time"] = ["hora", "time", "hora llamada", "start time", "call time", "hora inicio", "hora de inicio", "event time"],
+            ["duration"] = ["duracion", "duration", "segundos", "duracion segundos", "duration seconds", "dur", "call duration", "duracion llamada"],
+            ["type"] = ["tipo", "type", "servicio", "service", "record type", "event type", "call type"],
+            ["message"] = ["mensaje", "sms", "contenido", "message", "text", "message body", "sms content"],
+            ["direction"] = ["direccion", "direction", "sentido", "in out", "call direction", "traffic direction"],
+            ["number"] = ["numero", "number", "msisdn", "abonado", "subscriber", "subscriber number", "phone number"],
+            ["province"] = ["provincia", "province", "estado", "state", "region"],
+            ["municipality"] = ["municipio", "municipality", "localidad", "municipalidad", "town", "city"],
+            ["lac"] = ["lac", "location area code", "tracking area code", "tac"],
+            ["antenna"] = [
+                "antena", "celda", "cell id", "ci", "cell", "cell site", "cell name", "site name",
+                "site", "cgi", "ecgi", "e utr an cell id", "e utran cell id", "eutran cell id",
+                "cell global identity", "cell identity", "sector", "cell sector", "tower id", "tower"
+            ],
+            ["location"] = ["ubicacion", "location", "area", "zona", "coverage area"],
             ["latitude"] = ["latitud", "latitude", "lat"],
             ["longitude"] = ["longitud", "longitude", "lon", "lng"]
         };
